@@ -1,0 +1,43 @@
+services:
+  postgis:
+    image: postgis/postgis:15-3.3
+    container_name: kilimo-postgis
+    environment:
+      POSTGRES_DB: kilimo_stream
+      POSTGRES_USER: kilimo_user
+      POSTGRES_PASSWORD: kilimo_secure_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgis_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kilimo_user -d kilimo_stream"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: kilimo-api-server
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg2://kilimo_user:kilimo_secure_password@postgis:5432/kilimo_stream
+      PROJECT_NAME: "Kilimo-Stream Agri-FinTech Platform"
+    depends_on:
+      postgis:
+        condition: service_healthy
+    volumes:
+      - ./server:/app
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+volumes:
+  postgis_data:

@@ -1,0 +1,113 @@
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.orm import Session
+from typing import List, Optional
+
+from app.core.database import get_db
+from app.models.farmer import Farmer
+from app.models.plot import FarmPlot
+from app.schemas.plot import FarmPlotCreate, FarmPlotOut
+from app.services.geospatial_service import GeospatialService
+
+router = APIRouter(prefix="/plots", tags=["Farm Plots & Geospatial Boundaries"])
+
+@router.post("/", response_model=FarmPlotOut, status_code=status.HTTP_201_CREATED)
+def create_farm_plot(plot_in: FarmPlotCreate, db: Session = Depends(get_db)):
+    """
+    Register a farm plot with coordinate polygon boundary indexing.
+    Acreage and centroid are automatically computed via geospatial analysis.
+    """
+    farmer = db.query(Farmer).filter(Farmer.id == plot_in.farmer_id).first()
+    if not farmer:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Farmer with ID {plot_in.farmer_id} not found."
+        )
+
+    try:
+        poly, calc_acreage, centroid_lat, centroid_lon = GeospatialService.validate_and_parse_polygon(
+            plot_in.polygon.coordinates
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+    # Use user-specified acreage or computed acreage
+    final_acreage = plot_in.acreage if plot_in.acreage else calc_acreage
+
+    geojson_str = GeospatialService.serialize_polygon(poly)
+
+    plot = FarmPlot(
+        farmer_id=plot_in.farmer_id,
+        plot_name=plot_in.plot_name,
+        crop_type=plot_in.crop_type,
+        acreage=final_acreage,
+        soil_type=plot_in.soil_type,
+        polygon_geojson=geojson_str,
+        centroid_lat=centroid_lat,
+        centroid_lon=centroid_lon
+    )
+    db.add(plot)
+    db.commit()
+    db.refresh(plot)
+    return plot
+
+@router.get("/", response_model=List[FarmPlotOut])
+def list_farm_plots(
+    farmer_id: Optional[int] = None,
+    crop_type: Optional[str] = None,
+    skip: int = 0,
+    limit: int = 100,
+    db: Session = Depends(get_db)
+):
+    """
+    List registered farm plots filtered by farmer ID or crop type.
+    """
+    query = db.query(FarmPlot)
+    if farmer_id:
+        query = query.filter(FarmPlot.farmer_id == farmer_id)
+    if crop_type:
+        query = query.filter(FarmPlot.crop_type.ilike(f"%{crop_type}%"))
+    return query.offset(skip).limit(limit).all()
+
+@router.get("/{plot_id}", response_model=FarmPlotOut)
+def get_farm_plot(plot_id: int, db: Session = Depends(get_db)):
+    """
+    Retrieve specific farm plot and boundary polygon.
+    """
+    plot = db.query(FarmPlot).filter(FarmPlot.id == plot_id).first()
+    if not plot:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Farm plot not found.")
+    return plot
+
+@router.get("/{plot_id}/check-containment")
+def check_gps_containment(
+    plot_id: int,
+    lat: float = Query(..., description="Latitude of telemetry probe/device"),
+    lon: float = Query(..., description="Longitude of telemetry probe/device"),
+    db: Session = Depends(get_db)
+):
+    """
+    Checks if a given GPS coordinate point falls strictly inside the farm plot polygon boundary.
+    """
+    plot = db.query(FarmPlot).filter(FarmPlot.id == plot_id).first()
+    if not plot:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Farm plot not found.")
+
+    is_inside = GeospatialService.is_point_in_plot(plot.polygon_geojson, lat=lat, lon=lon)
+    return {
+        "plot_id": plot_id,
+        "plot_name": plot.plot_name,
+        "point": {"lat": lat, "lon": lon},
+        "is_inside_polygon": is_inside
+    }
+
+@router.delete("/{plot_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_farm_plot(plot_id: int, db: Session = Depends(get_db)):
+    """
+    Delete a farm plot and associated telemetry and scores.
+    """
+    plot = db.query(FarmPlot).filter(FarmPlot.id == plot_id).first()
+    if not plot:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Farm plot not found.")
+    db.delete(plot)
+    db.commit()
+    return None
