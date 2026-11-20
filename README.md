@@ -155,8 +155,6 @@ The repository includes a complete GitHub Actions workflow (`.github/workflows/c
 ---
 
 ## 👥 Project Team (JKUAT)
-- Leon Mwai – SCT221-0325/2025
-- Clement Nderitu – SCT221-0354/2025
-- Paul Muriithi – SCT221-0421/2025
-- Samira Mohammed – SCT221-0155/2025
-- Faith Wangari – SCT221-0134/2025
+- Elsie Oscar
+- Dan Omondi Okoth
+- Winfred Nkatha
