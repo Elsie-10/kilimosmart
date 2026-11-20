@@ -2,18 +2,6 @@ JOMO KENYATTA UNIVERSITY OF AGRICULTURE AND TECHNOLOGY
 
 Kilimo-Stream: Real-Time Micro-Climate Telemetry and AI-Driven Eco-Credit Scoring Platform for Agri-FinTech
 
-Done By:
-
-LEON MWAI – SCT221-0325/2025
-
-CLEMENT NDERITU – SCT221-0354/2025
-
-PAUL MURIITHI – SCT221-0421/2025
-
-SAMIRA MOHAMMED-SCT221-0155/2025
-
-FAITH WANGARI-SCT221-0134/2025
-
 BACKGROUND
 
 Smallholder farming forms the backbone of Kenya’s agricultural economy and overall GDP. However, smallholder farmers face severe financial exclusion due to traditional credit scoring models used by commercial banks and microfinance institutions. Traditional financial scoring relies heavily on historical bank statements, formal collateral, and static income records-metrics that fail to reflect agricultural realities. Because financial institutions cannot quantify farming risks, they either charge exorbitant interest rates or deny credit entirely.
