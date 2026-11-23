@@ -10,6 +10,7 @@ servers:
     description: Current server origin
 tags:
   - name: System Information
+  - name: Authentication & Users
   - name: Farmers
   - name: Farm Plots & Geospatial Boundaries
   - name: Real-Time Micro-Climate Telemetry
@@ -41,6 +42,74 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /api/v1/auth/signup:
+    post:
+      tags: [Authentication & Users]
+      summary: Register a new user account
+      operationId: signupUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserCreate"
+      responses:
+        "201":
+          description: User registered successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthToken"
+        "400":
+          description: Email or username already registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HTTPError"
+  /api/v1/auth/login:
+    post:
+      tags: [Authentication & Users]
+      summary: Authenticate user and obtain access token
+      operationId: loginUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserLogin"
+      responses:
+        "200":
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthToken"
+        "401":
+          description: Invalid username/email or password
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HTTPError"
+  /api/v1/auth/me:
+    get:
+      tags: [Authentication & Users]
+      summary: Get currently authenticated user profile
+      operationId: getCurrentUser
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Current user profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserOut"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HTTPError"
   /api/v1/farmers/:
     post:
       tags: [Farmers]
@@ -1246,3 +1315,78 @@ components:
                 type: string
               type:
                 type: string
+    UserCreate:
+      type: object
+      required: [email, username, password]
+      properties:
+        email:
+          type: string
+          format: email
+        username:
+          type: string
+        password:
+          type: string
+          format: password
+        full_name:
+          type: string
+        role:
+          type: string
+          default: farmer
+        farmer_id:
+          type: [integer, "null"]
+    UserLogin:
+      type: object
+      required: [username_or_email, password]
+      properties:
+        username_or_email:
+          type: string
+        password:
+          type: string
+          format: password
+    UserOut:
+      type: object
+      required: [id, email, username, is_active, created_at, updated_at]
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+          format: email
+        username:
+          type: string
+        full_name:
+          type: [string, "null"]
+        role:
+          type: string
+        is_active:
+          type: boolean
+        farmer_id:
+          type: [integer, "null"]
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    AuthToken:
+      type: object
+      required: [access_token, token_type, user]
+      properties:
+        access_token:
+          type: string
+        token_type:
+          type: string
+          default: bearer
+        user:
+          $ref: "#/components/schemas/UserOut"
+  securitySchemes:
+    OAuth2PasswordBearer:
+      type: oauth2
+      flows:
+        password:
+          tokenUrl: /api/v1/auth/token
+          scopes: {}
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

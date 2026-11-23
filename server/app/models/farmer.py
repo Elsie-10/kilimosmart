@@ -22,3 +22,4 @@ class Farmer(Base):
 
     plots = relationship("FarmPlot", back_populates="farmer", cascade="all, delete-orphan")
     credit_scores = relationship("EcoCreditScore", back_populates="farmer", cascade="all, delete-orphan")
+    user = relationship("User", back_populates="farmer", uselist=False)

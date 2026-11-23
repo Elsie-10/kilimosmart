@@ -32,4 +32,7 @@ export const api = {
   latestScore: (plotId) => request(`/api/v1/credit-scores/plot/${plotId}/latest`),
   rollingMetrics: (plotId) => request(`/api/v1/telemetry/plot/${plotId}/rolling-metrics`),
   advisories: (plotId) => request(`/api/v1/advisory/plot/${plotId}`),
+  signup: (userData) => request('/api/v1/auth/signup', { method: 'POST', body: JSON.stringify(userData) }),
+  login: (credentials) => request('/api/v1/auth/login', { method: 'POST', body: JSON.stringify(credentials) }),
+  me: (token) => request('/api/v1/auth/me', { headers: { Authorization: `Bearer ${token}` } }),
 };
