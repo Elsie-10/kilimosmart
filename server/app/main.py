@@ -48,6 +48,7 @@ def root():
         "documentation": "/docs",
         "redoc": "/redoc",
         "endpoints": {
+            "auth": f"{settings.API_V1_STR}/auth",
             "farmers": f"{settings.API_V1_STR}/farmers",
             "plots": f"{settings.API_V1_STR}/plots",
             "telemetry": f"{settings.API_V1_STR}/telemetry",

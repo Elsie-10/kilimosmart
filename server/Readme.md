@@ -21,13 +21,15 @@ server/
 │   ├── config.py                   # Pydantic Settings & agrometeorological thresholds
 │   ├── core/
 │   │   ├── database.py             # Database engine & session generator (SQLite / PostGIS)
+│   │   └── security.py             # Bcrypt hashing & PyJWT token utilities
 │   ├── models/
+│   │   ├── user.py                 # User authentication & role entity
 │   │   ├── farmer.py               # Farmer profile entity
 │   │   ├── plot.py                 # Farm plot with GeoJSON boundary polygon & centroid
 │   │   ├── telemetry.py            # Micro-climate telemetry streams & indices
 │   │   ├── credit_score.py         # Dynamic Eco-Credit Score (300-850) & risk tiers
 │   │   └── advisory.py             # Crop mitigation advisory & research citations
-│   ├── schemas/                    # Pydantic v2 validation models
+│   ├── schemas/                    # Pydantic v2 validation models (User, Farmer, Plot, etc.)
 │   ├── services/
 │   │   ├── geospatial_service.py   # Polygon validation, geodesic acreage & containment
 │   │   ├── stream_processor.py     # Real-time event metrics & rolling aggregations
@@ -35,8 +37,9 @@ server/
 │   │   ├── rag_advisory_service.py # Vector semantic search + mitigation synthesizer
 │   │   └── simulator_service.py    # Scalable IoT payload generator & load simulator
 │   ├── api/
+│   │   ├── deps.py                 # Authentication dependencies (get_current_active_user)
 │   │   ├── api_v1.py               # Aggregated API router (/api/v1)
-│   │   └── endpoints/              # Modular REST endpoints
+│   │   └── endpoints/              # Modular REST endpoints (auth, farmers, plots, etc.)
 │   └── data/
 │       └── agricultural_knowledge.py # Agronomic literature base (KALRO, FAO, CIMMYT)
 ├── tests/
@@ -50,7 +53,17 @@ server/
 
 ## 🚀 Key Capabilities
 
-### 1. Geospatial Farm Plot Management
+### 1. User Authentication & Data Security
+- **Bcrypt Password Encryption:** Passwords salted and hashed securely using standard bcrypt. No plaintext passwords stored.
+- **JWT Bearer Authentication:** RFC 7519 standard JSON Web Tokens signed with HMAC-SHA256, carrying user role and expiration time.
+- **Signup & Login Endpoints:**
+  - `POST /api/v1/auth/signup`: Register new user accounts with email, username, password, and optional linked farmer profile.
+  - `POST /api/v1/auth/login`: Authenticate with either email or username and password to receive a JWT access token.
+  - `POST /api/v1/auth/token`: OAuth2 password flow endpoint supporting Swagger UI's "Authorize" modal.
+  - `GET /api/v1/auth/me`: Protected endpoint to retrieve the current active user profile.
+  - `PUT /api/v1/auth/me`: Protected endpoint to update profile information or change passwords.
+
+### 2. Geospatial Farm Plot Management
 - **GeoJSON Boundary Validation:** Verifies linear ring closure, coordinate validity, and calculates geodesic land acreage and centroid coordinates for Kenya's equatorial coordinates.
 - **GPS Containment Query:** Fast point-in-polygon checks to verify if field sensor probes are situated within the registered farm plot boundaries.
 

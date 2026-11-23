@@ -13,6 +13,11 @@ class Settings(BaseSettings):
     # CORS
     BACKEND_CORS_ORIGINS: List[str] = ["*"]
     
+    # Authentication & Security
+    SECRET_KEY: str = os.getenv("SECRET_KEY", "kilimo-stream-production-secure-jwt-secret-key-32chars")
+    ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 24 hours
+    
     # Agrometeorological Thresholds
     OPTIMAL_SOIL_MOISTURE_MIN: float = 40.0   # % volumetric water content
     OPTIMAL_SOIL_MOISTURE_MAX: float = 75.0   # %
