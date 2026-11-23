@@ -11,10 +11,11 @@ services:
     volumes:
       - postgis_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U kilimo_user -d kilimo_stream"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U kilimo_user -d kilimo_stream"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
+      start_period: 15s
     restart: unless-stopped
 
   server:

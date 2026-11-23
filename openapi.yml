@@ -1,0 +1,1248 @@
+openapi: 3.1.0
+info:
+  title: Kilimo-Stream Agri-FinTech Platform
+  version: 1.0.0
+  description: >-
+    Real-Time Micro-Climate Telemetry and AI-Driven Eco-Credit Scoring Platform
+    for Smallholder Farmers in Kenya.
+servers:
+  - url: /
+    description: Current server origin
+tags:
+  - name: System Information
+  - name: Farmers
+  - name: Farm Plots & Geospatial Boundaries
+  - name: Real-Time Micro-Climate Telemetry
+  - name: Dynamic Eco-Credit Scoring
+  - name: AI & RAG Crop Mitigation Advisory
+  - name: Cloud Ingestion & Telemetry Simulator
+paths:
+  /:
+    get:
+      tags: [System Information]
+      summary: Get platform status and endpoint links
+      operationId: getRoot
+      responses:
+        "200":
+          description: Platform information
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RootStatus"
+  /health:
+    get:
+      tags: [System Information]
+      summary: Check service health
+      operationId: healthCheck
+      responses:
+        "200":
+          description: Service health information
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /api/v1/farmers/:
+    post:
+      tags: [Farmers]
+      summary: Onboard a farmer
+      operationId: createFarmer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FarmerCreate"
+      responses:
+        "201":
+          description: Farmer created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FarmerOut"
+        "400":
+          description: National ID or phone number is already registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HTTPError"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    get:
+      tags: [Farmers]
+      summary: List farmers
+      operationId: listFarmers
+      parameters:
+        - name: county
+          in: query
+          required: false
+          description: County substring filter, for example Kiambu, Nakuru, or Uasin Gishu
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Skip"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Farmers matching the filters
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FarmerOut"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/v1/farmers/{farmer_id}:
+    parameters:
+      - $ref: "#/components/parameters/FarmerId"
+    get:
+      tags: [Farmers]
+      summary: Get a farmer
+      operationId: getFarmer
+      responses:
+        "200":
+          description: Farmer profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FarmerOut"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    put:
+      tags: [Farmers]
+      summary: Update farmer details
+      operationId: updateFarmer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FarmerUpdate"
+      responses:
+        "200":
+          description: Updated farmer profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FarmerOut"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      tags: [Farmers]
+      summary: Delete a farmer and associated records
+      operationId: deleteFarmer
+      responses:
+        "204":
+          description: Farmer deleted
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/v1/plots/:
+    post:
+      tags: [Farm Plots & Geospatial Boundaries]
+      summary: Register a farm plot
+      operationId: createFarmPlot
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FarmPlotCreate"
+      responses:
+        "201":
+          description: Farm plot created with computed acreage and centroid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FarmPlotOut"
+        "400":
+          description: Invalid polygon geometry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HTTPError"
+        "404":
+          description: Farmer does not exist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HTTPError"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    get:
+      tags: [Farm Plots & Geospatial Boundaries]
+      summary: List farm plots
+      operationId: listFarmPlots
+      parameters:
+        - name: farmer_id
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: crop_type
+          in: query
+          required: false
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Skip"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Farm plots matching the filters
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FarmPlotOut"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/v1/plots/{plot_id}:
+    parameters:
+      - $ref: "#/components/parameters/PlotId"
+    get:
+      tags: [Farm Plots & Geospatial Boundaries]
+      summary: Get a farm plot and its stored polygon
+      operationId: getFarmPlot
+      responses:
+        "200":
+          description: Farm plot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FarmPlotOut"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      tags: [Farm Plots & Geospatial Boundaries]
+      summary: Delete a farm plot and associated records
+      operationId: deleteFarmPlot
+      responses:
+        "204":
+          description: Farm plot deleted
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/v1/plots/{plot_id}/check-containment:
+    get:
+      tags: [Farm Plots & Geospatial Boundaries]
+      summary: Check whether a GPS point is inside a farm plot
+      operationId: checkGpsContainment
+      parameters:
+        - $ref: "#/components/parameters/PlotId"
+        - name: lat
+          in: query
+          required: true
+          description: Latitude of telemetry probe or device
+          schema:
+            type: number
+            format: double
+        - name: lon
+          in: query
+          required: true
+          description: Longitude of telemetry probe or device
+          schema:
+            type: number
+            format: double
+      responses:
+        "200":
+          description: Containment result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContainmentResult"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/v1/telemetry/ingest:
+    post:
+      tags: [Real-Time Micro-Climate Telemetry]
+      summary: Ingest a telemetry event
+      operationId: ingestTelemetryEvent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TelemetryPayload"
+      responses:
+        "201":
+          description: Telemetry event stored with calculated indices
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TelemetryOut"
+        "404":
+          description: Farm plot does not exist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HTTPError"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/v1/telemetry/batch:
+    post:
+      tags: [Real-Time Micro-Climate Telemetry]
+      summary: Ingest a batch of telemetry events
+      operationId: ingestTelemetryBatch
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: "#/components/schemas/TelemetryPayload"
+      responses:
+        "201":
+          description: Stored telemetry events
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TelemetryOut"
+        "400":
+          description: One of the payloads references a missing farm plot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HTTPError"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/v1/telemetry/plot/{plot_id}:
+    get:
+      tags: [Real-Time Micro-Climate Telemetry]
+      summary: Get recent telemetry records for a plot
+      description: Records are returned newest first.
+      operationId: getPlotTelemetry
+      parameters:
+        - $ref: "#/components/parameters/PlotId"
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 50
+            minimum: 1
+            maximum: 500
+      responses:
+        "200":
+          description: Recent telemetry events
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TelemetryOut"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/v1/telemetry/plot/{plot_id}/rolling-metrics:
+    get:
+      tags: [Real-Time Micro-Climate Telemetry]
+      summary: Calculate rolling telemetry metrics
+      operationId: getRollingMetrics
+      parameters:
+        - $ref: "#/components/parameters/PlotId"
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 30
+            minimum: 5
+            maximum: 200
+      responses:
+        "200":
+          description: Rolling metrics and risk levels
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RollingMetricsOut"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/v1/credit-scores/evaluate/{plot_id}:
+    post:
+      tags: [Dynamic Eco-Credit Scoring]
+      summary: Evaluate and store a plot's Eco-Credit Score
+      operationId: evaluatePlotScore
+      parameters:
+        - $ref: "#/components/parameters/PlotId"
+      responses:
+        "201":
+          description: Newly evaluated Eco-Credit Score
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EcoCreditScoreOut"
+        "404":
+          description: Farm plot does not exist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HTTPError"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/v1/credit-scores/plot/{plot_id}/latest:
+    get:
+      tags: [Dynamic Eco-Credit Scoring]
+      summary: Get the latest score, evaluating one if none exists
+      operationId: getLatestPlotScore
+      parameters:
+        - $ref: "#/components/parameters/PlotId"
+      responses:
+        "200":
+          description: Latest Eco-Credit Score
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EcoCreditScoreOut"
+        "404":
+          description: Farm plot does not exist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HTTPError"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/v1/credit-scores/plot/{plot_id}/history:
+    get:
+      tags: [Dynamic Eco-Credit Scoring]
+      summary: Get up to 100 score records for a plot
+      description: Records are returned newest first.
+      operationId: getPlotScoreHistory
+      parameters:
+        - $ref: "#/components/parameters/PlotId"
+      responses:
+        "200":
+          description: Eco-Credit Score history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EcoCreditScoreOut"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/v1/credit-scores/farmer/{farmer_id}/summary:
+    get:
+      tags: [Dynamic Eco-Credit Scoring]
+      summary: Get aggregated credit information for a farmer
+      operationId: getFarmerCreditSummary
+      parameters:
+        - name: farmer_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Credit summary and score history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScoreHistorySummary"
+        "400":
+          description: Farmer has no registered plots to evaluate
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HTTPError"
+        "404":
+          description: Farmer does not exist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HTTPError"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/v1/advisory/plot/{plot_id}:
+    get:
+      tags: [AI & RAG Crop Mitigation Advisory]
+      summary: Get advisory history for a plot
+      operationId: getPlotAdvisoryHistory
+      parameters:
+        - $ref: "#/components/parameters/PlotId"
+      responses:
+        "200":
+          description: Mitigation plans, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MitigationPlanOut"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/v1/advisory/evaluate/{plot_id}:
+    post:
+      tags: [AI & RAG Crop Mitigation Advisory]
+      summary: Evaluate current conditions and issue an advisory if needed
+      operationId: triggerAdvisoryEvaluation
+      parameters:
+        - $ref: "#/components/parameters/PlotId"
+      responses:
+        "200":
+          description: Optimal conditions or a newly issued advisory
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/OptimalAdvisoryEvaluation"
+                  - $ref: "#/components/schemas/IssuedAdvisoryEvaluation"
+        "404":
+          description: Farm plot does not exist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HTTPError"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/v1/advisory/query:
+    post:
+      tags: [AI & RAG Crop Mitigation Advisory]
+      summary: Search the agronomic knowledge base for a plot
+      operationId: queryKnowledgeBase
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdvisoryQueryRequest"
+      responses:
+        "200":
+          description: Query and matching agricultural literature
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdvisoryQueryResult"
+        "404":
+          description: Farm plot does not exist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HTTPError"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/v1/simulation/run:
+    post:
+      tags: [Cloud Ingestion & Telemetry Simulator]
+      summary: Simulate telemetry ingestion and optional evaluation
+      operationId: runTelemetrySimulation
+      parameters:
+        - name: plot_id
+          in: query
+          required: true
+          description: Target farm plot ID
+          schema:
+            type: integer
+        - name: scenario
+          in: query
+          required: false
+          description: "Scenario type: NORMAL, DROUGHT, HEATWAVE, or FLOOD. Other values use the NORMAL simulation profile."
+          schema:
+            type: string
+            default: DROUGHT
+        - name: event_count
+          in: query
+          required: false
+          description: Number of sensor events to simulate
+          schema:
+            type: integer
+            default: 15
+            minimum: 1
+            maximum: 200
+        - name: trigger_evaluation
+          in: query
+          required: false
+          description: Whether to trigger dynamic scoring and advisory evaluation
+          schema:
+            type: boolean
+            default: true
+      responses:
+        "200":
+          description: Simulation results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SimulationResult"
+        "404":
+          description: Farm plot does not exist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HTTPError"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+components:
+  parameters:
+    FarmerId:
+      name: farmer_id
+      in: path
+      required: true
+      schema:
+        type: integer
+    PlotId:
+      name: plot_id
+      in: path
+      required: true
+      schema:
+        type: integer
+    Skip:
+      name: skip
+      in: query
+      required: false
+      schema:
+        type: integer
+        default: 0
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        default: 100
+  responses:
+    NotFound:
+      description: Requested resource does not exist
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/HTTPError"
+    ValidationError:
+      description: Request validation error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ValidationError"
+  schemas:
+    RootStatus:
+      type: object
+      required: [platform, version, status, timestamp, documentation, redoc, endpoints]
+      properties:
+        platform:
+          type: string
+          example: Kilimo-Stream Agri-FinTech Platform
+        version:
+          type: string
+          example: 1.0.0
+        status:
+          type: string
+          example: online
+        timestamp:
+          type: string
+          format: date-time
+        documentation:
+          type: string
+          example: /docs
+        redoc:
+          type: string
+          example: /redoc
+        endpoints:
+          type: object
+          required: [farmers, plots, telemetry, credit_scores, advisory, simulation]
+          properties:
+            farmers:
+              type: string
+              example: /api/v1/farmers
+            plots:
+              type: string
+              example: /api/v1/plots
+            telemetry:
+              type: string
+              example: /api/v1/telemetry
+            credit_scores:
+              type: string
+              example: /api/v1/credit-scores
+            advisory:
+              type: string
+              example: /api/v1/advisory
+            simulation:
+              type: string
+              example: /api/v1/simulation
+    HealthStatus:
+      type: object
+      required: [status, database, timestamp]
+      properties:
+        status:
+          type: string
+          example: healthy
+        database:
+          type: string
+          example: connected
+        timestamp:
+          type: string
+          format: date-time
+    FarmerCreate:
+      type: object
+      required: [national_id, first_name, last_name, phone_number, county, sub_county]
+      properties:
+        national_id:
+          type: string
+          description: Kenyan National ID Number
+        first_name:
+          type: string
+        last_name:
+          type: string
+        phone_number:
+          type: string
+          description: Phone number, for example +254712345678
+        county:
+          type: string
+        sub_county:
+          type: string
+        ward:
+          type: [string, "null"]
+          default: null
+    FarmerUpdate:
+      type: object
+      properties:
+        first_name:
+          type: [string, "null"]
+          default: null
+        last_name:
+          type: [string, "null"]
+          default: null
+        phone_number:
+          type: [string, "null"]
+          default: null
+        county:
+          type: [string, "null"]
+          default: null
+        sub_county:
+          type: [string, "null"]
+          default: null
+        ward:
+          type: [string, "null"]
+          default: null
+    FarmerOut:
+      allOf:
+        - $ref: "#/components/schemas/FarmerCreate"
+        - type: object
+          required: [id, created_at, updated_at]
+          properties:
+            id:
+              type: integer
+            created_at:
+              type: string
+              format: date-time
+            updated_at:
+              type: string
+              format: date-time
+    GeoJSONPolygon:
+      type: object
+      required: [coordinates]
+      properties:
+        type:
+          type: string
+          default: Polygon
+        coordinates:
+          type: array
+          description: List of [longitude, latitude] coordinate pairs forming a closed polygon ring
+          items:
+            type: array
+            items:
+              type: array
+              items:
+                type: number
+                format: double
+    FarmPlotCreate:
+      type: object
+      required: [plot_name, crop_type, farmer_id, polygon]
+      properties:
+        plot_name:
+          type: string
+        crop_type:
+          type: string
+          description: For example, Maize, Coffee, Tea, French Beans, or Sorghum
+        acreage:
+          type: [number, "null"]
+          format: double
+          default: null
+          description: Acreage; computed from the polygon when omitted
+        soil_type:
+          type: [string, "null"]
+          default: Loam
+          description: For example, Sandy Loam, Clay Loam, or Volcanic Red Loam
+        farmer_id:
+          type: integer
+        polygon:
+          $ref: "#/components/schemas/GeoJSONPolygon"
+    FarmPlotOut:
+      type: object
+      required: [plot_name, crop_type, id, farmer_id, acreage, polygon_geojson, created_at, updated_at]
+      properties:
+        plot_name:
+          type: string
+        crop_type:
+          type: string
+        acreage:
+          type: number
+          format: double
+        soil_type:
+          type: [string, "null"]
+          default: Loam
+        id:
+          type: integer
+        farmer_id:
+          type: integer
+        polygon_geojson:
+          type: string
+          description: Serialized GeoJSON polygon
+        centroid_lat:
+          type: [number, "null"]
+          format: double
+        centroid_lon:
+          type: [number, "null"]
+          format: double
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ContainmentResult:
+      type: object
+      required: [plot_id, plot_name, point, is_inside_polygon]
+      properties:
+        plot_id:
+          type: integer
+        plot_name:
+          type: string
+        point:
+          type: object
+          required: [lat, lon]
+          properties:
+            lat:
+              type: number
+              format: double
+            lon:
+              type: number
+              format: double
+        is_inside_polygon:
+          type: boolean
+    TelemetryPayload:
+      type: object
+      required: [plot_id, soil_moisture, temperature]
+      properties:
+        plot_id:
+          type: integer
+        soil_moisture:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+          description: Volumetric soil moisture percentage
+        temperature:
+          type: number
+          format: double
+          description: Ambient temperature in degrees Celsius
+        rainfall_mm:
+          type: number
+          format: double
+          minimum: 0
+          default: 0
+          description: Rainfall depth in mm
+        relative_humidity:
+          type: [number, "null"]
+          format: double
+          minimum: 0
+          maximum: 100
+          default: null
+          description: Relative humidity percentage
+        solar_radiation:
+          type: [number, "null"]
+          format: double
+          minimum: 0
+          default: null
+          description: Solar radiation in W/m^2
+        source:
+          type: [string, "null"]
+          default: iot_sensor
+          description: Data source, for example iot_sensor, weather_api, or simulated
+        timestamp:
+          type: string
+          format: date-time
+          default: null
+          type: [string, "null"]
+    TelemetryOut:
+      type: object
+      required: [id, plot_id, timestamp, soil_moisture, temperature, rainfall_mm, source]
+      properties:
+        id:
+          type: integer
+        plot_id:
+          type: integer
+        timestamp:
+          type: string
+          format: date-time
+        soil_moisture:
+          type: number
+          format: double
+        temperature:
+          type: number
+          format: double
+        rainfall_mm:
+          type: number
+          format: double
+        relative_humidity:
+          type: [number, "null"]
+          format: double
+        solar_radiation:
+          type: [number, "null"]
+          format: double
+        source:
+          type: string
+        heat_stress_index:
+          type: [number, "null"]
+          format: double
+        moisture_deficit_pct:
+          type: [number, "null"]
+          format: double
+    RollingMetricsOut:
+      type: object
+      required:
+        - plot_id
+        - record_count
+        - avg_soil_moisture
+        - min_soil_moisture
+        - max_soil_moisture
+        - avg_temperature
+        - max_temperature
+        - total_rainfall_mm
+        - avg_heat_stress_index
+        - drought_risk_level
+        - heat_stress_level
+        - last_updated
+      properties:
+        plot_id:
+          type: integer
+        record_count:
+          type: integer
+        avg_soil_moisture:
+          type: number
+          format: double
+        min_soil_moisture:
+          type: number
+          format: double
+        max_soil_moisture:
+          type: number
+          format: double
+        avg_temperature:
+          type: number
+          format: double
+        max_temperature:
+          type: number
+          format: double
+        total_rainfall_mm:
+          type: number
+          format: double
+        avg_heat_stress_index:
+          type: number
+          format: double
+        drought_risk_level:
+          type: string
+          enum: [LOW, MODERATE, HIGH, CRITICAL]
+        heat_stress_level:
+          type: string
+          enum: [NORMAL, ELEVATED, SEVERE]
+        last_updated:
+          type: string
+          format: date-time
+    EcoCreditScoreOut:
+      type: object
+      required:
+        - id
+        - plot_id
+        - farmer_id
+        - score
+        - risk_grade
+        - moisture_health_score
+        - temperature_stability_score
+        - precipitation_adequacy_score
+        - climate_volatility_penalty
+        - recommended_credit_limit_kes
+        - assessed_at
+      properties:
+        id:
+          type: integer
+        plot_id:
+          type: integer
+        farmer_id:
+          type: integer
+        score:
+          type: integer
+          minimum: 300
+          maximum: 850
+          description: Eco-Credit Score, from 300 to 850
+        risk_grade:
+          type: string
+          enum: [LOW, MODERATE, ELEVATED, HIGH, SEVERE]
+        moisture_health_score:
+          type: number
+          format: double
+        temperature_stability_score:
+          type: number
+          format: double
+        precipitation_adequacy_score:
+          type: number
+          format: double
+        climate_volatility_penalty:
+          type: number
+          format: double
+        recommended_credit_limit_kes:
+          type: number
+          format: double
+        assessed_at:
+          type: string
+          format: date-time
+        reasoning:
+          type: [string, "null"]
+          default: null
+    ScoreHistorySummary:
+      type: object
+      required:
+        - farmer_id
+        - plot_id
+        - current_score
+        - current_risk_grade
+        - recommended_credit_limit_kes
+        - score_trend
+        - historical_scores
+      properties:
+        farmer_id:
+          type: integer
+        plot_id:
+          type: integer
+        current_score:
+          type: integer
+        current_risk_grade:
+          type: string
+        recommended_credit_limit_kes:
+          type: number
+          format: double
+        score_trend:
+          type: string
+          enum: [STABLE, IMPROVING, DECLINING]
+        historical_scores:
+          type: array
+          items:
+            $ref: "#/components/schemas/EcoCreditScoreOut"
+    MitigationPlanOut:
+      type: object
+      required:
+        - id
+        - plot_id
+        - stress_type
+        - severity
+        - trigger_metrics
+        - ai_mitigation_plan
+        - recommended_actions
+        - citations
+        - created_at
+      properties:
+        id:
+          type: integer
+        plot_id:
+          type: integer
+        stress_type:
+          type: string
+        severity:
+          type: string
+        trigger_metrics:
+          type: object
+          additionalProperties: true
+        ai_mitigation_plan:
+          type: string
+        recommended_actions:
+          type: array
+          items:
+            type: string
+        citations:
+          type: array
+          items:
+            type: string
+        created_at:
+          type: string
+          format: date-time
+    AdvisoryQueryRequest:
+      type: object
+      required: [plot_id]
+      properties:
+        plot_id:
+          type: integer
+        custom_query:
+          type: [string, "null"]
+          default: null
+          description: Optional agronomic inquiry
+    AgriculturalDocument:
+      type: object
+      required: [id, crop, topic, region, citation, content, recommended_actions]
+      properties:
+        id:
+          type: string
+        crop:
+          type: string
+        topic:
+          type: string
+        region:
+          type: string
+        citation:
+          type: string
+        content:
+          type: string
+        recommended_actions:
+          type: array
+          items:
+            type: string
+    AdvisoryQueryResult:
+      type: object
+      required: [plot_id, crop_type, query, retrieved_evidence]
+      properties:
+        plot_id:
+          type: integer
+        crop_type:
+          type: string
+        query:
+          type: string
+        retrieved_evidence:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgriculturalDocument"
+    OptimalAdvisoryEvaluation:
+      type: object
+      required: [plot_id, status, message, metrics]
+      properties:
+        plot_id:
+          type: integer
+        status:
+          type: string
+          const: OPTIMAL
+        message:
+          type: string
+        metrics:
+          type: object
+          required: [avg_soil_moisture, avg_temperature, drought_risk_level]
+          properties:
+            avg_soil_moisture:
+              type: number
+              format: double
+            avg_temperature:
+              type: number
+              format: double
+            drought_risk_level:
+              type: string
+    IssuedAdvisoryEvaluation:
+      type: object
+      required: [plot_id, status, advisory]
+      properties:
+        plot_id:
+          type: integer
+        status:
+          type: string
+          const: ADVISORY_ISSUED
+        advisory:
+          $ref: "#/components/schemas/MitigationPlanOut"
+    SimulationResult:
+      type: object
+      required:
+        - plot_id
+        - scenario
+        - events_ingested
+        - ingestion_duration_ms
+        - evaluation_duration_ms
+        - total_duration_ms
+        - events_per_second
+        - rolling_summary
+        - credit_score
+        - advisory_triggered
+        - advisory_id
+      properties:
+        plot_id:
+          type: integer
+        scenario:
+          type: string
+          description: Uppercase scenario value passed to the simulator
+        events_ingested:
+          type: integer
+        ingestion_duration_ms:
+          type: number
+          format: double
+        evaluation_duration_ms:
+          type: number
+          format: double
+        total_duration_ms:
+          type: number
+          format: double
+        events_per_second:
+          type: number
+          format: double
+        rolling_summary:
+          type: object
+          required:
+            - avg_soil_moisture
+            - avg_temperature
+            - drought_risk_level
+            - heat_stress_level
+          properties:
+            avg_soil_moisture:
+              type: number
+              format: double
+            avg_temperature:
+              type: number
+              format: double
+            drought_risk_level:
+              type: string
+            heat_stress_level:
+              type: string
+        credit_score:
+          oneOf:
+            - type: object
+              required: [score, risk_grade, recommended_credit_limit_kes]
+              properties:
+                score:
+                  type: [integer, "null"]
+                risk_grade:
+                  type: [string, "null"]
+                recommended_credit_limit_kes:
+                  type: [number, "null"]
+                  format: double
+            - type: "null"
+        advisory_triggered:
+          type: boolean
+        advisory_id:
+          type: [integer, "null"]
+    HTTPError:
+      type: object
+      required: [detail]
+      properties:
+        detail:
+          type: string
+    ValidationError:
+      type: object
+      required: [detail]
+      properties:
+        detail:
+          type: array
+          items:
+            type: object
+            properties:
+              loc:
+                type: array
+                items: {}
+              msg:
+                type: string
+              type:
+                type: string
