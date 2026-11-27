@@ -1,17 +1,30 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
 from datetime import datetime
 
 from app.config import settings
-from app.core.database import engine, Base
+from app.core.database import engine, Base, SessionLocal
 import app.models # ensure all models are imported so tables are created
 from app.api.api_v1 import api_router
+from app.services.rag_advisory_service import rag_service
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Ensure PostGIS and pgvector extensions exist when running against PostgreSQL
+    if settings.DATABASE_URL.startswith("postgresql"):
+        with engine.begin() as conn:
+            conn.execute(text("CREATE EXTENSION IF NOT EXISTS postgis"))
+            conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
     # Initialize database tables
     Base.metadata.create_all(bind=engine)
+    # Seed baseline agronomic knowledge chunks into vector store if empty
+    db = SessionLocal()
+    try:
+        rag_service.ensure_seeded(db)
+    finally:
+        db.close()
     yield
 
 app = FastAPI(

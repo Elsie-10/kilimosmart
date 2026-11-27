@@ -4,13 +4,23 @@ from sqlalchemy.orm import Session
 from typing import List, Dict, Any
 
 from app.core.database import get_db
+from app.api.deps import get_current_active_user
 from app.models.plot import FarmPlot
 from app.models.advisory import CropMitigationPlan
-from app.schemas.advisory import MitigationPlanOut, AdvisoryQueryRequest
+from app.schemas.advisory import (
+    MitigationPlanOut,
+    AdvisoryQueryRequest,
+    KnowledgeDocumentIn,
+    KnowledgeStatsOut,
+)
 from app.services.stream_processor import StreamProcessorService
 from app.services.rag_advisory_service import rag_service
 
-router = APIRouter(prefix="/advisory", tags=["AI & RAG Crop Mitigation Advisory"])
+router = APIRouter(
+    prefix="/advisory",
+    tags=["AI & RAG Crop Mitigation Advisory"],
+    dependencies=[Depends(get_current_active_user)],
+)
 
 def _format_plan(plan: CropMitigationPlan) -> MitigationPlanOut:
     return MitigationPlanOut(
@@ -79,7 +89,7 @@ def query_knowledge_base(query_in: AdvisoryQueryRequest, db: Session = Depends(g
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Farm plot not found.")
 
     prompt = query_in.custom_query or f"Drought and heat mitigation protocols for {plot.crop_type} in Kenya"
-    matched = rag_service.search_literature(prompt, crop=plot.crop_type, top_k=3)
+    matched = rag_service.search_literature(prompt, crop=plot.crop_type, top_k=3, db=db)
 
     return {
         "plot_id": plot.id,
@@ -87,3 +97,25 @@ def query_knowledge_base(query_in: AdvisoryQueryRequest, db: Session = Depends(g
         "query": prompt,
         "retrieved_evidence": matched
     }
+
+@router.post("/knowledge/ingest", response_model=Dict[str, Any], status_code=status.HTTP_201_CREATED)
+def ingest_knowledge_document(doc: KnowledgeDocumentIn, db: Session = Depends(get_db)):
+    """
+    Chunks, embeds, and indexes a localized agricultural extension document
+    into the persistent vector store.
+    """
+    rag_service.ensure_seeded(db)
+    chunks_indexed = rag_service.index_document(db, doc)
+    return {
+        "doc_id": doc.id,
+        "crop": doc.crop,
+        "chunks_indexed": chunks_indexed,
+        "status": "INDEXED"
+    }
+
+@router.get("/knowledge/stats", response_model=KnowledgeStatsOut)
+def get_knowledge_stats(db: Session = Depends(get_db)):
+    """
+    Returns vector store backend details, indexed document count, and chunk statistics.
+    """
+    return rag_service.get_knowledge_stats(db)

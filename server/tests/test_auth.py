@@ -58,8 +58,8 @@ def test_user_signup_duplicate_username(client):
     assert res2.status_code == 400
     assert "Username is already taken" in res2.json()["detail"]
 
-def test_user_signup_with_farmer_link(client):
-    farmer_res = client.post("/api/v1/farmers/", json={
+def test_user_signup_with_farmer_link(client, auth_client):
+    farmer_res = auth_client.post("/api/v1/farmers/", json={
         "national_id": "11223344",
         "first_name": "Mary",
         "last_name": "Wambui",

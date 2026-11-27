@@ -20,9 +20,18 @@ def test_geospatial_polygon_validation_and_area():
     assert GeospatialService.is_point_in_plot(geo_json, lat=-0.302, lon=36.062) is True
     assert GeospatialService.is_point_in_plot(geo_json, lat=-0.400, lon=36.062) is False
 
-# 2. Test Farmer Onboarding API
-def test_create_and_get_farmer(client):
-    response = client.post("/api/v1/farmers/", json={
+# 2. Test Protected Endpoints Reject Unauthenticated Requests
+def test_protected_endpoints_require_auth(client):
+    assert client.get("/api/v1/farmers/").status_code == 401
+    assert client.get("/api/v1/plots/").status_code == 401
+    assert client.post("/api/v1/telemetry/ingest", json={"plot_id": 1, "soil_moisture": 50.0, "temperature": 25.0}).status_code == 401
+    assert client.post("/api/v1/credit-scores/evaluate/1").status_code == 401
+    assert client.post("/api/v1/advisory/evaluate/1").status_code == 401
+    assert client.post("/api/v1/simulation/run?plot_id=1").status_code == 401
+
+# 3. Test Farmer Onboarding API
+def test_create_and_get_farmer(auth_client):
+    response = auth_client.post("/api/v1/farmers/", json={
         "national_id": "12345678",
         "first_name": "Wanjiku",
         "last_name": "Kamau",
@@ -36,13 +45,13 @@ def test_create_and_get_farmer(client):
     assert data["first_name"] == "Wanjiku"
     assert data["id"] is not None
 
-    get_res = client.get(f"/api/v1/farmers/{data['id']}")
+    get_res = auth_client.get(f"/api/v1/farmers/{data['id']}")
     assert get_res.status_code == 200
     assert get_res.json()["county"] == "Kiambu"
 
-# 3. Test Farm Plot Creation with Geospatial Polygon
-def test_create_farm_plot(client):
-    f_res = client.post("/api/v1/farmers/", json={
+# 4. Test Farm Plot Creation with Geospatial Polygon
+def test_create_farm_plot(auth_client):
+    f_res = auth_client.post("/api/v1/farmers/", json={
         "national_id": "87654321",
         "first_name": "Kipchoge",
         "last_name": "Kiprono",
@@ -52,7 +61,7 @@ def test_create_farm_plot(client):
     })
     farmer_id = f_res.json()["id"]
 
-    plot_res = client.post("/api/v1/plots/", json={
+    plot_res = auth_client.post("/api/v1/plots/", json={
         "farmer_id": farmer_id,
         "plot_name": "Moiben Maize Field A",
         "crop_type": "Maize",
@@ -74,9 +83,13 @@ def test_create_farm_plot(client):
     assert plot_data["acreage"] > 0
     assert plot_data["centroid_lat"] is not None
 
-# 4. Test Telemetry Ingestion and Rolling Metrics
-def test_telemetry_ingestion_and_metrics(client):
-    f_res = client.post("/api/v1/farmers/", json={
+    containment = auth_client.get(f"/api/v1/plots/{plot_data['id']}/check-containment?lat=0.522&lon=35.282")
+    assert containment.status_code == 200
+    assert containment.json()["is_inside_polygon"] is True
+
+# 5. Test Telemetry Ingestion and Rolling Metrics
+def test_telemetry_ingestion_and_metrics(auth_client):
+    f_res = auth_client.post("/api/v1/farmers/", json={
         "national_id": "11223344",
         "first_name": "Ochieng",
         "last_name": "Otieno",
@@ -86,7 +99,7 @@ def test_telemetry_ingestion_and_metrics(client):
     })
     farmer_id = f_res.json()["id"]
 
-    plot_res = client.post("/api/v1/plots/", json={
+    plot_res = auth_client.post("/api/v1/plots/", json={
         "farmer_id": farmer_id,
         "plot_name": "Sugarcane & Maize Parcel",
         "crop_type": "Maize",
@@ -103,7 +116,7 @@ def test_telemetry_ingestion_and_metrics(client):
     })
     plot_id = plot_res.json()["id"]
 
-    t_res = client.post("/api/v1/telemetry/ingest", json={
+    t_res = auth_client.post("/api/v1/telemetry/ingest", json={
         "plot_id": plot_id,
         "soil_moisture": 22.5,
         "temperature": 35.0,
@@ -114,14 +127,14 @@ def test_telemetry_ingestion_and_metrics(client):
     assert t_data["heat_stress_index"] > 0
     assert t_data["moisture_deficit_pct"] > 0
 
-    metrics_res = client.get(f"/api/v1/telemetry/plot/{plot_id}/rolling-metrics")
+    metrics_res = auth_client.get(f"/api/v1/telemetry/plot/{plot_id}/rolling-metrics")
     assert metrics_res.status_code == 200
     metrics = metrics_res.json()
     assert metrics["drought_risk_level"] in ["CRITICAL", "HIGH"]
 
-# 5. Test Dynamic Eco-Credit Scoring & AI RAG Advisory
-def test_eco_credit_scoring_and_rag(client):
-    f_res = client.post("/api/v1/farmers/", json={
+# 6. Test Dynamic Eco-Credit Scoring & AI RAG Advisory
+def test_eco_credit_scoring_and_rag(auth_client):
+    f_res = auth_client.post("/api/v1/farmers/", json={
         "national_id": "99887766",
         "first_name": "Njeri",
         "last_name": "Mwangi",
@@ -131,7 +144,7 @@ def test_eco_credit_scoring_and_rag(client):
     })
     farmer_id = f_res.json()["id"]
 
-    plot_res = client.post("/api/v1/plots/", json={
+    plot_res = auth_client.post("/api/v1/plots/", json={
         "farmer_id": farmer_id,
         "plot_name": "Kandara Coffee Estate",
         "crop_type": "Coffee",
@@ -148,14 +161,14 @@ def test_eco_credit_scoring_and_rag(client):
     })
     plot_id = plot_res.json()["id"]
 
-    sim_res = client.post(f"/api/v1/simulation/run?plot_id={plot_id}&scenario=DROUGHT&event_count=10")
+    sim_res = auth_client.post(f"/api/v1/simulation/run?plot_id={plot_id}&scenario=DROUGHT&event_count=10")
     assert sim_res.status_code == 200
     sim_data = sim_res.json()
     assert sim_data["events_ingested"] == 10
     assert sim_data["credit_score"] is not None
     assert 300 <= sim_data["credit_score"]["score"] <= 850
 
-    advisory_res = client.get(f"/api/v1/advisory/plot/{plot_id}")
+    advisory_res = auth_client.get(f"/api/v1/advisory/plot/{plot_id}")
     assert advisory_res.status_code == 200
     advisories = advisory_res.json()
     assert len(advisories) > 0

@@ -1,0 +1,124 @@
+{
+  "generated_at": "2026-11-27T09:48:19.862282+00:00",
+  "rq1_streaming_performance": {
+    "stream_events": 40,
+    "stream_throughput_eps": 72.75,
+    "stream_latency_ms": {
+      "mean": 13.745,
+      "p50": 13.243,
+      "p95": 17.241,
+      "p99": 22.138
+    },
+    "batch_events": 40,
+    "batch_duration_ms": 91.506,
+    "batch_throughput_eps": 437.13,
+    "rolling_aggregation_latency_ms": 11.74
+  },
+  "rq2_credit_risk_sensitivity": {
+    "scenarios": {
+      "NORMAL": {
+        "score": 815,
+        "risk_grade": "LOW",
+        "recommended_credit_limit_kes": 4026100.0,
+        "drought_risk_level": "LOW",
+        "heat_stress_level": "NORMAL",
+        "advisory_triggered": false
+      },
+      "HEATWAVE": {
+        "score": 545,
+        "risk_grade": "HIGH",
+        "recommended_credit_limit_kes": 2075600.0,
+        "drought_risk_level": "MODERATE",
+        "heat_stress_level": "SEVERE",
+        "advisory_triggered": true
+      },
+      "DROUGHT": {
+        "score": 466,
+        "risk_grade": "SEVERE",
+        "recommended_credit_limit_kes": 1504900.0,
+        "drought_risk_level": "CRITICAL",
+        "heat_stress_level": "ELEVATED",
+        "advisory_triggered": true
+      },
+      "FLOOD": {
+        "score": 717,
+        "risk_grade": "MODERATE",
+        "recommended_credit_limit_kes": 3318100.0,
+        "drought_risk_level": "LOW",
+        "heat_stress_level": "NORMAL",
+        "advisory_triggered": true
+      }
+    },
+    "normal_vs_drought_score_delta": 349,
+    "credit_limit_reduction_kes": 2521200.0,
+    "stress_differentiation_verified": true
+  },
+  "rq3_rag_retrieval_accuracy": {
+    "total_queries": 6,
+    "top1_accuracy": 1.0,
+    "hit_at_2": 1.0,
+    "mrr": 1.0,
+    "cases": [
+      {
+        "case": "Maize Drought (Nakuru)",
+        "expected_doc_id": "kalro_maize_drought_01",
+        "top_returned_ids": [
+          "kalro_maize_drought_01",
+          "kalro_excess_rain_06",
+          "kalro_maize_heat_02"
+        ],
+        "rank": 1
+      },
+      {
+        "case": "Maize Heatwave (Kisumu)",
+        "expected_doc_id": "kalro_maize_heat_02",
+        "top_returned_ids": [
+          "kalro_maize_heat_02",
+          "kalro_maize_drought_01",
+          "kalro_excess_rain_06"
+        ],
+        "rank": 1
+      },
+      {
+        "case": "Coffee Thermal Stress (Murang'a)",
+        "expected_doc_id": "kalro_coffee_heat_03",
+        "top_returned_ids": [
+          "kalro_coffee_heat_03",
+          "kalro_excess_rain_06",
+          "kalro_maize_heat_02"
+        ],
+        "rank": 1
+      },
+      {
+        "case": "Tea Moisture & Frost (Kericho)",
+        "expected_doc_id": "kalro_tea_frost_moisture_04",
+        "top_returned_ids": [
+          "kalro_tea_frost_moisture_04",
+          "kalro_excess_rain_06",
+          "kalro_maize_drought_01"
+        ],
+        "rank": 1
+      },
+      {
+        "case": "Common Beans Terminal Drought (Kitui)",
+        "expected_doc_id": "kalro_beans_drought_05",
+        "top_returned_ids": [
+          "kalro_beans_drought_05",
+          "kalro_excess_rain_06",
+          "kalro_maize_drought_01"
+        ],
+        "rank": 1
+      },
+      {
+        "case": "Excess Rain & Waterlogging (All Crops)",
+        "expected_doc_id": "kalro_excess_rain_06",
+        "top_returned_ids": [
+          "kalro_excess_rain_06",
+          "kalro_maize_heat_02",
+          "kalro_maize_drought_01"
+        ],
+        "rank": 1
+      }
+    ]
+  }
+}

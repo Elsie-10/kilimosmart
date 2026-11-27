@@ -3,12 +3,22 @@ from sqlalchemy.orm import Session
 from typing import List, Optional
 
 from app.core.database import get_db
+from app.api.deps import get_current_active_user
+from app.config import settings
 from app.models.farmer import Farmer
 from app.models.plot import FarmPlot
 from app.schemas.plot import FarmPlotCreate, FarmPlotOut
 from app.services.geospatial_service import GeospatialService
 
-router = APIRouter(prefix="/plots", tags=["Farm Plots & Geospatial Boundaries"])
+IS_POSTGRES = settings.DATABASE_URL.startswith("postgresql")
+if IS_POSTGRES:
+    from sqlalchemy import func
+
+router = APIRouter(
+    prefix="/plots",
+    tags=["Farm Plots & Geospatial Boundaries"],
+    dependencies=[Depends(get_current_active_user)],
+)
 
 @router.post("/", response_model=FarmPlotOut, status_code=status.HTTP_201_CREATED)
 def create_farm_plot(plot_in: FarmPlotCreate, db: Session = Depends(get_db)):
@@ -34,6 +44,7 @@ def create_farm_plot(plot_in: FarmPlotCreate, db: Session = Depends(get_db)):
     final_acreage = plot_in.acreage if plot_in.acreage else calc_acreage
 
     geojson_str = GeospatialService.serialize_polygon(poly)
+    geom_val = f"SRID=4326;{poly.wkt}" if IS_POSTGRES else poly.wkt
 
     plot = FarmPlot(
         farmer_id=plot_in.farmer_id,
@@ -42,6 +53,7 @@ def create_farm_plot(plot_in: FarmPlotCreate, db: Session = Depends(get_db)):
         acreage=final_acreage,
         soil_type=plot_in.soil_type,
         polygon_geojson=geojson_str,
+        geom=geom_val,
         centroid_lat=centroid_lat,
         centroid_lon=centroid_lon
     )
@@ -92,7 +104,19 @@ def check_gps_containment(
     if not plot:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Farm plot not found.")
 
-    is_inside = GeospatialService.is_point_in_plot(plot.polygon_geojson, lat=lat, lon=lon)
+    if IS_POSTGRES and plot.geom is not None:
+        is_inside = bool(
+            db.query(
+                func.ST_Contains(
+                    FarmPlot.geom,
+                    func.ST_SetSRID(func.ST_MakePoint(lon, lat), 4326),
+                )
+            )
+            .filter(FarmPlot.id == plot_id)
+            .scalar()
+        )
+    else:
+        is_inside = GeospatialService.is_point_in_plot(plot.polygon_geojson, lat=lat, lon=lon)
     return {
         "plot_id": plot_id,
         "plot_name": plot.plot_name,

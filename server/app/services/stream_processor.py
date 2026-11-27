@@ -4,6 +4,7 @@ from typing import List, Dict, Any, Optional
 from app.models.telemetry import MicroClimateTelemetry
 from app.models.plot import FarmPlot
 from app.schemas.telemetry import TelemetryPayload, RollingMetricsOut
+from app.services.event_broker import EventBrokerService
 from app.config import settings
 
 def utc_now():
@@ -68,6 +69,22 @@ class StreamProcessorService:
         db.add(record)
         db.commit()
         db.refresh(record)
+
+        county = plot.farmer.county if getattr(plot, "farmer", None) else None
+        EventBrokerService.publish_telemetry_event(
+            {
+                "telemetry_id": record.id,
+                "plot_id": record.plot_id,
+                "soil_moisture": record.soil_moisture,
+                "temperature": record.temperature,
+                "rainfall_mm": record.rainfall_mm,
+                "heat_stress_index": record.heat_stress_index,
+                "moisture_deficit_pct": record.moisture_deficit_pct,
+                "timestamp": record.timestamp.isoformat() if record.timestamp else None,
+            },
+            county=county,
+            crop_type=plot.crop_type,
+        )
         return record
 
     @staticmethod

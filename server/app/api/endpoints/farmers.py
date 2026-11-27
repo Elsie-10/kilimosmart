@@ -3,10 +3,15 @@ from sqlalchemy.orm import Session
 from typing import List, Optional
 
 from app.core.database import get_db
+from app.api.deps import get_current_active_user
 from app.models.farmer import Farmer
 from app.schemas.farmer import FarmerCreate, FarmerUpdate, FarmerOut
 
-router = APIRouter(prefix="/farmers", tags=["Farmers"])
+router = APIRouter(
+    prefix="/farmers",
+    tags=["Farmers"],
+    dependencies=[Depends(get_current_active_user)],
+)
 
 @router.post("/", response_model=FarmerOut, status_code=status.HTTP_201_CREATED)
 def create_farmer(farmer_in: FarmerCreate, db: Session = Depends(get_db)):

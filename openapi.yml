@@ -8,6 +8,8 @@ info:
 servers:
   - url: /
     description: Current server origin
+security:
+  - BearerAuth: []
 tags:
   - name: System Information
   - name: Authentication & Users
@@ -23,6 +25,7 @@ paths:
       tags: [System Information]
       summary: Get platform status and endpoint links
       operationId: getRoot
+      security: []
       responses:
         "200":
           description: Platform information
@@ -35,6 +38,7 @@ paths:
       tags: [System Information]
       summary: Check service health
       operationId: healthCheck
+      security: []
       responses:
         "200":
           description: Service health information
@@ -47,6 +51,7 @@ paths:
       tags: [Authentication & Users]
       summary: Register a new user account
       operationId: signupUser
+      security: []
       requestBody:
         required: true
         content:
@@ -71,6 +76,7 @@ paths:
       tags: [Authentication & Users]
       summary: Authenticate user and obtain access token
       operationId: loginUser
+      security: []
       requestBody:
         required: true
         content:
@@ -86,6 +92,38 @@ paths:
                 $ref: "#/components/schemas/AuthToken"
         "401":
           description: Invalid username/email or password
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HTTPError"
+  /api/v1/auth/token:
+    post:
+      tags: [Authentication & Users]
+      summary: OAuth2 password token login for interactive API docs
+      operationId: loginForAccessToken
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username:
+                  type: string
+                password:
+                  type: string
+                  format: password
+      responses:
+        "200":
+          description: Bearer access token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OAuth2TokenResponse"
+        "401":
+          description: Incorrect username or password
           content:
             application/json:
               schema:
@@ -110,6 +148,39 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HTTPError"
+    put:
+      tags: [Authentication & Users]
+      summary: Update profile or password of currently authenticated user
+      operationId: updateCurrentUser
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserUpdate"
+      responses:
+        "200":
+          description: Updated user profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserOut"
+        "400":
+          description: Email already in use
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HTTPError"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HTTPError"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /api/v1/farmers/:
     post:
       tags: [Farmers]
@@ -442,6 +513,19 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/ValidationError"
+  /api/v1/telemetry/stream-status:
+    get:
+      tags: [Real-Time Micro-Climate Telemetry]
+      summary: Get event broker configuration and regional/crop topic metrics
+      operationId: getStreamBrokerStatus
+      responses:
+        "200":
+          description: Broker status and topic metrics
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
   /api/v1/credit-scores/evaluate/{plot_id}:
     post:
       tags: [Dynamic Eco-Credit Scoring]
@@ -605,6 +689,39 @@ paths:
                 $ref: "#/components/schemas/HTTPError"
         "422":
           $ref: "#/components/responses/ValidationError"
+  /api/v1/advisory/knowledge/ingest:
+    post:
+      tags: [AI & RAG Crop Mitigation Advisory]
+      summary: Chunk, embed, and index an agricultural document into the vector store
+      operationId: ingestKnowledgeDocument
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KnowledgeDocumentIn"
+      responses:
+        "201":
+          description: Document indexed into vector store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/v1/advisory/knowledge/stats:
+    get:
+      tags: [AI & RAG Crop Mitigation Advisory]
+      summary: Get persistent vector store statistics
+      operationId: getKnowledgeStats
+      responses:
+        "200":
+          description: Vector store backend and chunk statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeStatsOut"
   /api/v1/simulation/run:
     post:
       tags: [Cloud Ingestion & Telemetry Simulator]
@@ -721,8 +838,11 @@ components:
           example: /redoc
         endpoints:
           type: object
-          required: [farmers, plots, telemetry, credit_scores, advisory, simulation]
+          required: [auth, farmers, plots, telemetry, credit_scores, advisory, simulation]
           properties:
+            auth:
+              type: string
+              example: /api/v1/auth
             farmers:
               type: string
               example: /api/v1/farmers
@@ -1156,6 +1276,43 @@ components:
           type: [string, "null"]
           default: null
           description: Optional agronomic inquiry
+    KnowledgeDocumentIn:
+      type: object
+      required: [id, crop, topic, citation, content]
+      properties:
+        id:
+          type: string
+        crop:
+          type: string
+        topic:
+          type: string
+        region:
+          type: string
+          default: Kenya
+        citation:
+          type: string
+        content:
+          type: string
+        recommended_actions:
+          type: array
+          items:
+            type: string
+    KnowledgeStatsOut:
+      type: object
+      required: [vector_backend, embedding_dimension, total_documents, total_chunks, crops_indexed]
+      properties:
+        vector_backend:
+          type: string
+        embedding_dimension:
+          type: integer
+        total_documents:
+          type: integer
+        total_chunks:
+          type: integer
+        crops_indexed:
+          type: array
+          items:
+            type: string
     AgriculturalDocument:
       type: object
       required: [id, crop, topic, region, citation, content, recommended_actions]
@@ -1343,6 +1500,23 @@ components:
         password:
           type: string
           format: password
+    UserUpdate:
+      type: object
+      properties:
+        email:
+          type: [string, "null"]
+          format: email
+          default: null
+        full_name:
+          type: [string, "null"]
+          default: null
+        password:
+          type: [string, "null"]
+          format: password
+          default: null
+        farmer_id:
+          type: [integer, "null"]
+          default: null
     UserOut:
       type: object
       required: [id, email, username, is_active, created_at, updated_at]
@@ -1379,6 +1553,15 @@ components:
           default: bearer
         user:
           $ref: "#/components/schemas/UserOut"
+    OAuth2TokenResponse:
+      type: object
+      required: [access_token, token_type]
+      properties:
+        access_token:
+          type: string
+        token_type:
+          type: string
+          default: bearer
   securitySchemes:
     OAuth2PasswordBearer:
       type: oauth2

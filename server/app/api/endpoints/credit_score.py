@@ -3,13 +3,18 @@ from sqlalchemy.orm import Session
 from typing import List
 
 from app.core.database import get_db
+from app.api.deps import get_current_active_user
 from app.models.plot import FarmPlot
 from app.models.farmer import Farmer
 from app.models.credit_score import EcoCreditScore
 from app.schemas.credit_score import EcoCreditScoreOut, ScoreHistorySummary
 from app.services.eco_credit_engine import EcoCreditEngineService
 
-router = APIRouter(prefix="/credit-scores", tags=["Dynamic Eco-Credit Scoring"])
+router = APIRouter(
+    prefix="/credit-scores",
+    tags=["Dynamic Eco-Credit Scoring"],
+    dependencies=[Depends(get_current_active_user)],
+)
 
 @router.post("/evaluate/{plot_id}", response_model=EcoCreditScoreOut, status_code=status.HTTP_201_CREATED)
 def evaluate_plot_score(plot_id: int, db: Session = Depends(get_db)):

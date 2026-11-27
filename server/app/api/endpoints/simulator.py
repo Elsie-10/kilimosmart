@@ -3,9 +3,14 @@ from sqlalchemy.orm import Session
 from typing import Dict, Any
 
 from app.core.database import get_db
+from app.api.deps import get_current_active_user
 from app.services.simulator_service import SimulatorService
 
-router = APIRouter(prefix="/simulation", tags=["Cloud Ingestion & Telemetry Simulator"])
+router = APIRouter(
+    prefix="/simulation",
+    tags=["Cloud Ingestion & Telemetry Simulator"],
+    dependencies=[Depends(get_current_active_user)],
+)
 
 @router.post("/run", response_model=Dict[str, Any])
 def run_telemetry_simulation(
