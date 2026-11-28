@@ -1,20 +1,37 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Activity, ArrowRight, ArrowUpRight, Bell, ChevronDown,
-  CircleHelp, CloudSun, CreditCard, Droplets, Ellipsis, FlaskConical,
-  Leaf, LogOut, MapPin, Menu, Play, Plus, RefreshCw, Search, Settings2,
+  Activity, ArrowRight, ArrowUpRight,
+  CloudSun, CreditCard, Droplets, FlaskConical,
+  Leaf, LogOut, MapPin, Menu, Plus, RefreshCw,
   ShieldCheck, Sprout, Tractor, Users, Wind, X,
 } from 'lucide-react';
 import { api } from './api';
 
-const navItems = [
-  { label: 'Overview', icon: Activity },
-  { label: 'Farmers', icon: Users },
-  { label: 'Farm plots', icon: MapPin },
-  { label: 'Climate data', icon: CloudSun },
-  { label: 'Eco-credit', icon: CreditCard },
-  { label: 'Advisories', icon: ShieldCheck },
-];
+const roleNavigation = {
+  farmer: [
+    { key: 'overview', label: 'My farm', icon: Sprout },
+    { key: 'plots', label: 'My plots', icon: MapPin },
+    { key: 'climate', label: 'Field conditions', icon: CloudSun },
+    { key: 'credit', label: 'Eco-credit', icon: CreditCard },
+    { key: 'advisories', label: 'Crop advice', icon: ShieldCheck },
+  ],
+  loan_officer: [
+    { key: 'overview', label: 'Portfolio', icon: Activity },
+    { key: 'farmers', label: 'Farmers', icon: Users },
+    { key: 'plots', label: 'Farm plots', icon: MapPin },
+    { key: 'climate', label: 'Climate review', icon: CloudSun },
+    { key: 'credit', label: 'Credit assessments', icon: CreditCard },
+    { key: 'advisories', label: 'Advisories', icon: ShieldCheck },
+  ],
+  admin: [
+    { key: 'overview', label: 'Operations', icon: Activity },
+    { key: 'farmers', label: 'Farmer directory', icon: Users },
+    { key: 'plots', label: 'All farm plots', icon: MapPin },
+    { key: 'climate', label: 'Climate streams', icon: CloudSun },
+    { key: 'credit', label: 'Credit assessments', icon: CreditCard },
+    { key: 'advisories', label: 'Advisory service', icon: ShieldCheck },
+  ],
+};
 
 function formatNumber(value, digits = 0) {
   return Number.isFinite(Number(value)) ? Number(value).toFixed(digits) : '—';
@@ -62,7 +79,6 @@ function AuthView({ onAuthenticated }) {
           email: String(form.get('email')).trim(),
           username: String(form.get('username')).trim(),
           full_name: String(form.get('full_name') || '').trim() || undefined,
-          role: String(form.get('role') || 'loan_officer'),
           password: String(form.get('password')),
         });
       api.setToken(response.access_token);
@@ -82,11 +98,11 @@ function AuthView({ onAuthenticated }) {
           <div><strong>Kilimo<span>Stream</span></strong><small>FARM INTELLIGENCE</small></div>
         </div>
         <span className="section-kicker">AGRI-FINTECH OPERATIONS</span>
-        <h1>{mode === 'login' ? 'Sign in to workspace' : 'Create operator account'}</h1>
+        <h1>{mode === 'login' ? 'Sign in to workspace' : 'Create farmer account'}</h1>
         <p className="auth-subtitle">
           {mode === 'login'
             ? 'Access real-time micro-climate telemetry, eco-credit scoring, and crop mitigation advisories.'
-            : 'Register an account to onboard Kenyan smallholder farmers and evaluate farm plots.'}
+            : 'Register a farmer account. An operator will link it to your farm records.'}
         </p>
 
         <div className="auth-toggle" role="tablist">
@@ -104,8 +120,7 @@ function AuthView({ onAuthenticated }) {
             </>
           ) : (
             <>
-              <label>Full name<input name="full_name" placeholder="Wanjiku Kamau" /></label>
-              <label>Role<select name="role" defaultValue="loan_officer"><option value="loan_officer">Loan Officer</option><option value="farmer">Farmer</option><option value="admin">Admin</option></select></label>
+              <label className="full-field">Full name<input name="full_name" placeholder="Wanjiku Kamau" /></label>
               <label>Username<input required name="username" minLength={3} placeholder="wanjiku254" /></label>
               <label>Email<input required type="email" name="email" placeholder="wanjiku@kilimo.ke" /></label>
               <label className="full-field">Password<input required type="password" name="password" minLength={6} placeholder="Minimum 6 characters" /></label>
@@ -125,7 +140,7 @@ function AuthView({ onAuthenticated }) {
 function App() {
   const [user, setUser] = useState(null);
   const [authChecking, setAuthChecking] = useState(true);
-  const [active, setActive] = useState('Overview');
+  const [active, setActive] = useState('overview');
   const [mobileNav, setMobileNav] = useState(false);
   const [farmers, setFarmers] = useState([]);
   const [plots, setPlots] = useState([]);
@@ -135,8 +150,7 @@ function App() {
   const [scores, setScores] = useState({});
   const [advisories, setAdvisories] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [simulating, setSimulating] = useState(false);
-  const [scenario, setScenario] = useState('DROUGHT');
+  const [runningAction, setRunningAction] = useState('');
   const [error, setError] = useState('');
   const [modal, setModal] = useState('');
   const [saving, setSaving] = useState(false);
@@ -162,13 +176,24 @@ function App() {
   const loadDashboard = useCallback(async (preferredPlotId = null) => {
     setLoading(true);
     setError('');
-    try {
-      const [status, farmerRows, plotRows] = await Promise.all([api.health(), api.farmers(), api.plots()]);
-      setHealth(status);
-      setFarmers(farmerRows);
-      setPlots(plotRows);
+    const [healthResult, farmersResult, plotsResult] = await Promise.allSettled([
+      api.health(), api.farmers(), api.plots(),
+    ]);
+    setHealth(healthResult.status === 'fulfilled' ? healthResult.value : null);
+    setFarmers(farmersResult.status === 'fulfilled' ? farmersResult.value : []);
+    setPlots(plotsResult.status === 'fulfilled' ? plotsResult.value : []);
+
+    const firstError = [healthResult, farmersResult, plotsResult]
+      .find((result) => result.status === 'rejected')?.reason;
+    if (firstError) {
+      if (firstError.status === 401) setUser(null);
+      setError(firstError.message || 'Some dashboard data could not be loaded.');
+    }
+
+    if (plotsResult.status === 'fulfilled') {
+      const plotRows = plotsResult.value;
       if (plotRows.length) {
-        const targetId = preferredPlotId && plotRows.some((p) => p.id === preferredPlotId)
+        const targetId = preferredPlotId && plotRows.some((plot) => plot.id === preferredPlotId)
           ? preferredPlotId
           : plotRows[0].id;
         setSelectedPlotId(targetId);
@@ -177,15 +202,11 @@ function App() {
         setSelectedPlotId(null);
         await loadPlotDetails(null);
       }
-    } catch (err) {
-      if (err.status === 401) {
-        setUser(null);
-      }
-      setError(err.message);
-      setHealth(null);
-    } finally {
-      setLoading(false);
+    } else {
+      setSelectedPlotId(null);
+      await loadPlotDetails(null);
     }
+    setLoading(false);
   }, [loadPlotDetails]);
 
   useEffect(() => {
@@ -203,6 +224,7 @@ function App() {
         const currentUser = await api.me(token);
         if (activeMount) {
           setUser(currentUser);
+          setActive('overview');
           setAuthChecking(false);
           await loadDashboard();
         }
@@ -225,23 +247,28 @@ function App() {
     await loadPlotDetails(id);
   }
 
-  async function handleSimulate() {
+  async function handleEvaluateScore() {
     if (!selectedPlotId) return;
-    setSimulating(true);
-    setError('');
-    setNotice('');
+    setRunningAction('score'); setError(''); setNotice('');
     try {
-      const res = await api.runSimulation(selectedPlotId, scenario, 15);
-      setNotice(
-        `Simulated ${res.events_ingested} ${res.scenario} events (${res.events_per_second} evt/s).`
-        + (res.advisory_triggered ? ' Mitigation advisory issued.' : '')
-      );
+      const score = await api.evaluateScore(selectedPlotId);
+      setScores((current) => ({ ...current, [selectedPlotId]: score }));
+      setNotice(`Credit assessment completed for ${activePlot?.plot_name || 'the selected plot'}.`);
+    } catch (err) { setError(err.message); }
+    finally { setRunningAction(''); }
+  }
+
+  async function handleEvaluateAdvisory() {
+    if (!selectedPlotId) return;
+    setRunningAction('advisory'); setError(''); setNotice('');
+    try {
+      const result = await api.evaluateAdvisory(selectedPlotId);
       await loadPlotDetails(selectedPlotId);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setSimulating(false);
-    }
+      setNotice(result.status === 'ADVISORY_ISSUED'
+        ? `New crop guidance generated for ${activePlot?.plot_name || 'the selected plot'}.`
+        : 'No new advisory was needed; conditions are currently optimal.');
+    } catch (err) { setError(err.message); }
+    finally { setRunningAction(''); }
   }
 
   async function submitFarmer(event) {
@@ -273,6 +300,7 @@ function App() {
   function handleLogout() {
     api.logout();
     setUser(null);
+    setActive('overview');
     setFarmers([]);
     setPlots([]);
     setMetrics(null);
@@ -291,52 +319,84 @@ function App() {
       <AuthView
         onAuthenticated={(signedInUser) => {
           setUser(signedInUser);
+          setActive('overview');
           loadDashboard();
         }}
       />
     );
   }
 
+  const role = roleNavigation[user.role] ? user.role : 'farmer';
+  const navItems = roleNavigation[role];
   const activePlot = plots.find((p) => p.id === selectedPlotId) || plots[0];
+  const canManageFarmData = role === 'admin' || role === 'loan_officer';
+  const isAdmin = role === 'admin';
+  const roleLabel = role === 'admin' ? 'Administrator' : role === 'loan_officer' ? 'Loan officer' : 'Farmer';
   const activeScore = activePlot ? scores[activePlot.id] : undefined;
   const connectionText = health?.status === 'healthy' ? 'Systems operational' : health?.status || 'API unavailable';
-  const showOverview = active === 'Overview';
-  const showClimate = showOverview || active === 'Climate data';
-  const showCredit = showOverview || active === 'Eco-credit';
-  const showPlots = showOverview || active === 'Farm plots';
-  const showAdvisories = showOverview || active === 'Advisories';
-  const showFarmers = active === 'Farmers';
+  const activePage = navItems.find((item) => item.key === active) || navItems[0];
+  const showOverview = active === 'overview';
+  const showClimate = showOverview || active === 'climate';
+  const showCredit = showOverview || active === 'credit';
+  const showPlots = showOverview || active === 'plots';
+  const showAdvisories = showOverview || active === 'advisories';
+  const showFarmers = active === 'farmers';
+  const totalAcres = plots.reduce((sum, plot) => sum + Number(plot.acreage || 0), 0);
+  const pageTitle = showOverview
+    ? role === 'farmer' ? `Welcome, ${user.full_name || user.username}` : role === 'admin' ? 'Operations overview' : 'Portfolio overview'
+    : activePage.label;
+  const pageDescription = role === 'farmer'
+    ? 'Your linked farm, current field conditions and crop guidance.'
+    : role === 'admin'
+      ? 'Monitor platform activity and manage field operations.'
+      : 'Review farms, assess climate risk and support lending decisions.';
+  const statCards = role === 'farmer'
+    ? [
+      { icon: MapPin, title: 'MY FARM PLOTS', value: loading ? '—' : plots.length, note: `${formatNumber(totalAcres, 1)} acres linked`, tone: 'cyan' },
+      { icon: Droplets, title: 'SOIL MOISTURE', value: metrics ? `${formatNumber(metrics.avg_soil_moisture, 1)}%` : '—', note: metrics ? `${metrics.record_count} recent readings` : 'No readings yet', tone: 'aqua' },
+      { icon: CreditCard, title: 'LATEST ECO-CREDIT', value: activeScore?.score ?? '—', note: activeScore?.risk_grade ? `${activeScore.risk_grade} risk` : 'No assessment yet', tone: 'indigo' },
+    ]
+    : role === 'admin'
+      ? [
+        { icon: Activity, title: 'API STATUS', value: health?.status === 'healthy' ? 'Online' : 'Offline', note: connectionText, tone: health?.status === 'healthy' ? 'aqua' : 'blue' },
+        { icon: Users, title: 'FARMERS', value: loading ? '—' : farmers.length, note: 'Registered accounts', tone: 'blue' },
+        { icon: MapPin, title: 'FARM PLOTS', value: loading ? '—' : plots.length, note: `${formatNumber(totalAcres, 1)} acres mapped`, tone: 'cyan' },
+        { icon: ShieldCheck, title: 'ADVISORIES', value: advisories.length, note: activePlot ? `For ${activePlot.plot_name}` : 'Select a plot to review', tone: 'indigo' },
+      ]
+      : [
+        { icon: Users, title: 'FARMERS IN PORTFOLIO', value: loading ? '—' : farmers.length, note: 'Farmers available to review', tone: 'blue' },
+        { icon: MapPin, title: 'PLOTS UNDER REVIEW', value: loading ? '—' : plots.length, note: `${formatNumber(totalAcres, 1)} acres mapped`, tone: 'cyan' },
+        { icon: Droplets, title: 'SELECTED FIELD MOISTURE', value: metrics ? `${formatNumber(metrics.avg_soil_moisture, 1)}%` : '—', note: metrics ? `${metrics.record_count} readings · ${activePlot?.plot_name}` : 'Choose a plot with readings', tone: 'aqua' },
+        { icon: CreditCard, title: 'SELECTED CREDIT SCORE', value: activeScore?.score ?? '—', note: activeScore?.risk_grade ? `${activeScore.risk_grade} risk` : 'Assessment needed', tone: 'indigo' },
+      ];
 
   return <div className="app-shell">
     {mobileNav && <button aria-label="Close menu" className="scrim" onClick={() => setMobileNav(false)} />}
     <aside className={`sidebar ${mobileNav ? 'open' : ''}`}>
       <div className="brand"><div className="brand-mark"><Sprout size={22} /></div><div><strong>Kilimo<span>Stream</span></strong><small>FARM INTELLIGENCE</small></div><button className="icon-button close-nav" aria-label="Close navigation" onClick={() => setMobileNav(false)}><X size={18} /></button></div>
-      <div className="workspace-select"><div className="workspace-icon"><Tractor size={18} /></div><div><b>Field operations</b><small>Kenya workspace</small></div><ChevronDown size={16} /></div>
-      <div className="nav-label">WORKSPACE</div>
-      <nav className="main-nav" aria-label="Main navigation">{navItems.map(({ label, icon: Icon }) => <button key={label} onClick={() => { setActive(label); setMobileNav(false); }} className={`nav-item ${active === label ? 'selected' : ''}`}><Icon size={18} /><span>{label}</span>{label === 'Advisories' && advisories.length > 0 && <i>{advisories.length}</i>}</button>)}</nav>
-      <div className="sidebar-bottom"><div className="help-card"><div className="help-badge"><CircleHelp size={17} /></div><div><b>Need a hand?</b><p>Explore the field guide</p></div><ArrowRight size={15} /></div><button className="nav-item" onClick={handleLogout}><LogOut size={18} /><span>Sign out</span></button><div className="profile-row"><div className="avatar">{getInitials(user)}</div><div><b>{user.full_name || user.username}</b><small>{user.role}</small></div><Ellipsis size={19} /></div></div>
+      <div className="workspace-select"><div className="workspace-icon"><Tractor size={18} /></div><div><b>{role === 'farmer' ? 'My farm' : role === 'admin' ? 'Platform control' : 'Lending workspace'}</b><small>{role === 'farmer' ? 'Personal farm view' : role === 'admin' ? 'Administrator access' : 'Portfolio operations'}</small></div></div>
+      <div className="nav-label">{role === 'farmer' ? 'MY FARM' : role === 'admin' ? 'ADMINISTRATION' : 'PORTFOLIO'}</div>
+      <nav className="main-nav" aria-label="Main navigation">{navItems.map(({ key, label, icon: Icon }) => <button key={key} onClick={() => { setActive(key); setMobileNav(false); }} className={`nav-item ${active === key ? 'selected' : ''}`}><Icon size={18} /><span>{label}</span>{key === 'advisories' && advisories.length > 0 && <i>{advisories.length}</i>}</button>)}</nav>
+      <div className="sidebar-bottom"><button className="nav-item" onClick={handleLogout}><LogOut size={18} /><span>Sign out</span></button><div className="profile-row"><div className="avatar">{getInitials(user)}</div><div><b>{user.full_name || user.username}</b><small>{roleLabel}</small></div></div></div>
     </aside>
 
     <main className="main-area">
-      <header className="topbar"><div className="topbar-left"><button className="icon-button menu-toggle" aria-label="Open navigation" onClick={() => setMobileNav(true)}><Menu size={20} /></button><div className="breadcrumbs">Workspace <span>/</span> <b>{active}</b></div></div><div className="topbar-actions"><div className={`system-status ${health?.status === 'healthy' ? 'online' : ''}`}><i />{connectionText}</div><button className="icon-button search-button" aria-label="Search"><Search size={18} /></button><button className="icon-button notification-button" aria-label="Notifications"><Bell size={18} /><i /></button><div className="top-avatar" title={user.email}>{getInitials(user)}</div></div></header>
+      <header className="topbar"><div className="topbar-left"><button className="icon-button menu-toggle" aria-label="Open navigation" onClick={() => setMobileNav(true)}><Menu size={20} /></button><div className="breadcrumbs">{role === 'farmer' ? 'My farm' : role === 'admin' ? 'Platform' : 'Portfolio'} <span>/</span> <b>{activePage.label}</b></div></div><div className="topbar-actions">{isAdmin && <div className={`system-status ${health?.status === 'healthy' ? 'online' : ''}`}><i />{connectionText}</div>}<div className="top-avatar" title={user.email}>{getInitials(user)}</div></div></header>
 
       <div className="content-wrap">
-        <section className="page-heading"><div><div className="date-line"><span className="live-dot" /> FARM OPERATIONS <span className="date-divider">/</span> TODAY</div><h1>{active === 'Overview' ? `Welcome, ${user.full_name || user.username}` : active}</h1><p>Here’s what’s happening across your farms today.</p></div><div className="heading-actions"><button className="button secondary" onClick={() => loadDashboard(selectedPlotId)} disabled={loading}><RefreshCw size={16} className={loading ? 'spin' : ''} />Refresh</button><button className="button primary" onClick={() => setModal('farmer')}><Plus size={17} />Add farmer</button></div></section>
+        <section className="page-heading"><div><div className="date-line"><span className="live-dot" />{role === 'farmer' ? 'FARMER VIEW' : role === 'admin' ? 'PLATFORM OPERATIONS' : 'LENDING PORTFOLIO'} <span className="date-divider">/</span> {showOverview ? 'TODAY' : activePage.label.toUpperCase()}</div><h1>{pageTitle}</h1><p>{pageDescription}</p></div><div className="heading-actions"><button className="button secondary" onClick={() => loadDashboard(selectedPlotId)} disabled={loading}><RefreshCw size={16} className={loading ? 'spin' : ''} />Refresh</button>{canManageFarmData && <button className="button primary" onClick={() => setModal('farmer')}><Plus size={17} />Add farmer</button>}</div></section>
 
         {(error || notice) && <div className={`feedback ${error ? 'error' : 'success'}`} role="status">{error || notice}<button aria-label="Dismiss" onClick={() => { setError(''); setNotice(''); }}><X size={15} /></button></div>}
 
-        <section className="stat-grid" aria-label="Farm overview">
-          <StatCard icon={Users} title="REGISTERED FARMERS" value={loading ? '—' : farmers.length} note="Across your workspace" tone="blue" />
-          <StatCard icon={MapPin} title="ACTIVE FARM PLOTS" value={loading ? '—' : plots.length} note={plots.length ? `${formatNumber(plots.reduce((sum, p) => sum + Number(p.acreage || 0), 0), 1)} acres registered` : 'No plots registered yet'} tone="cyan" />
-          <StatCard icon={Droplets} title="AVG. SOIL MOISTURE" value={metrics ? `${formatNumber(metrics.avg_soil_moisture, 1)}%` : '—'} note={metrics ? `${metrics.record_count} recent readings` : 'Waiting for telemetry'} tone="aqua" trend={metrics ? `${formatNumber(metrics.avg_soil_moisture, 1)}%` : undefined} />
-          <StatCard icon={CreditCard} title="ECO-CREDIT SCORE" value={activeScore?.score ?? '—'} note={activeScore?.risk_grade ? `${activeScore.risk_grade} risk · latest plot` : 'Scores appear after plot evaluation'} tone="indigo" />
+        <section className={`stat-grid ${role === 'farmer' ? 'farmer-stat-grid' : ''}`} aria-label={role === 'farmer' ? 'My farm summary' : role === 'admin' ? 'Platform overview' : 'Portfolio summary'}>
+          {statCards.map((stat) => <StatCard key={stat.title} {...stat} />)}
         </section>
 
         {showFarmers && (
           <section className="card panel single-panel">
             <div className="panel-heading">
               <div><span className="section-kicker">DIRECTORY</span><h2>Registered farmers <span className="count-tag">{farmers.length}</span></h2></div>
-              <button className="text-action" onClick={() => setModal('farmer')}>Add farmer <ArrowRight size={15} /></button>
+              {canManageFarmData && <button className="text-action" onClick={() => setModal('farmer')}>Add farmer <ArrowRight size={15} /></button>}
             </div>
             {farmers.length ? (
               <div className="plot-list">
@@ -350,7 +410,7 @@ function App() {
                 ))}
               </div>
             ) : (
-              <EmptyPanel icon={Users} title="No farmers registered yet">Onboard your first smallholder farmer to begin plot mapping and eco-credit scoring.<div className="empty-actions"><button className="button primary compact" onClick={() => setModal('farmer')}><Plus size={15} />Add farmer</button></div></EmptyPanel>
+              <EmptyPanel icon={Users} title="No farmers registered yet">Onboard your first smallholder farmer to begin plot mapping and eco-credit scoring.{canManageFarmData && <div className="empty-actions"><button className="button primary compact" onClick={() => setModal('farmer')}><Plus size={15} />Add farmer</button></div>}</EmptyPanel>
             )}
           </section>
         )}
@@ -374,28 +434,19 @@ function App() {
                         ))}
                       </select>
                     )}
-                    {plots.length > 0 && (
-                      <div className="sim-controls">
-                        <select aria-label="Simulation scenario" className="small-select" value={scenario} onChange={(e) => setScenario(e.target.value)}>
-                          <option value="NORMAL">Normal</option>
-                          <option value="DROUGHT">Drought</option>
-                          <option value="HEATWAVE">Heatwave</option>
-                          <option value="FLOOD">Flood</option>
-                        </select>
-                        <button className="button secondary compact" onClick={handleSimulate} disabled={simulating} title="Simulate 15 telemetry events">
-                          <Play size={13} />{simulating ? 'Running…' : 'Simulate'}
-                        </button>
-                      </div>
-                    )}
                   </div>
                 </div>
-                {metrics ? <><div className="climate-summary"><div><span className="weather-mark"><CloudSun size={24} /></span><strong>{formatNumber(metrics.avg_temperature, 1)}°</strong><span className="weather-desc">Average temperature</span></div><div className="risk-pill"><span className="risk-dot" />{metrics.drought_risk_level || 'Risk unavailable'} drought risk</div></div><div className="climate-stats"><div><Droplets size={17} /><span>Soil moisture</span><b>{formatNumber(metrics.avg_soil_moisture, 1)}%</b></div><div><Wind size={17} /><span>Heat stress</span><b>{metrics.heat_stress_level || '—'}</b></div><div><CloudSun size={17} /><span>Rainfall total</span><b>{formatNumber(metrics.total_rainfall_mm, 1)} mm</b></div></div><div className="chart-placeholder"><div className="chart-labels"><span>SOIL MOISTURE · RECENT READINGS</span><span>{metrics.record_count} data points</span></div><div className="chart-lines"><i /><i /><i /><svg viewBox="0 0 700 100" preserveAspectRatio="none" aria-label="Moisture trend illustration"><defs><linearGradient id="fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#38C6DC" stopOpacity=".24"/><stop offset="100%" stopColor="#38C6DC" stopOpacity="0"/></linearGradient></defs><path d="M0 68 C50 63 62 33 116 42 S180 72 230 53 290 28 338 42 390 76 448 57 500 31 550 40 622 62 700 20 L700 100 L0 100Z" fill="url(#fill)"/><path d="M0 68 C50 63 62 33 116 42 S180 72 230 53 290 28 338 42 390 76 448 57 500 31 550 40 622 62 700 20" fill="none" stroke="#1B8FC0" strokeWidth="2.5"/></svg></div><div className="chart-axis"><span>EARLIER</span><span>RECENT</span></div></div></> : <EmptyPanel icon={CloudSun} title={plots.length ? 'No climate readings yet' : 'Your farms start here'}>{plots.length ? 'Telemetry readings will appear here as your field sensors report or after running a simulation.' : 'Register a farmer and their first plot to see live field conditions.'}<div className="empty-actions">{farmers.length === 0 && <button className="button primary compact" onClick={() => setModal('farmer')}><Plus size={15} />Add farmer</button>}{farmers.length > 0 && <button className="button primary compact" onClick={() => setModal('plot')}><Plus size={15} />Register plot</button>}</div></EmptyPanel>}
+                {metrics ? <><div className="climate-summary"><div><span className="weather-mark"><CloudSun size={24} /></span><strong>{formatNumber(metrics.avg_temperature, 1)}°</strong><span className="weather-desc">Average temperature</span></div><div className="risk-pill"><span className="risk-dot" />{metrics.drought_risk_level || 'Risk unavailable'} drought risk</div></div><div className="climate-stats"><div><Droplets size={17} /><span>Soil moisture</span><b>{formatNumber(metrics.avg_soil_moisture, 1)}%</b></div><div><Wind size={17} /><span>Heat stress</span><b>{metrics.heat_stress_level || '—'}</b></div><div><CloudSun size={17} /><span>Rainfall total</span><b>{formatNumber(metrics.total_rainfall_mm, 1)} mm</b></div></div><div className="chart-placeholder"><div className="chart-labels"><span>SOIL MOISTURE · RECENT READINGS</span><span>{metrics.record_count} data points</span></div><div className="chart-lines"><i /><i /><i /><svg viewBox="0 0 700 100" preserveAspectRatio="none" aria-label="Moisture trend illustration"><defs><linearGradient id="fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#38C6DC" stopOpacity=".24"/><stop offset="100%" stopColor="#38C6DC" stopOpacity="0"/></linearGradient></defs><path d="M0 68 C50 63 62 33 116 42 S180 72 230 53 290 28 338 42 390 76 448 57 500 31 550 40 622 62 700 20 L700 100 L0 100Z" fill="url(#fill)"/><path d="M0 68 C50 63 62 33 116 42 S180 72 230 53 290 28 338 42 390 76 448 57 500 31 550 40 622 62 700 20" fill="none" stroke="#1B8FC0" strokeWidth="2.5"/></svg></div><div className="chart-axis"><span>EARLIER</span><span>RECENT</span></div></div></> : <EmptyPanel icon={CloudSun} title={plots.length ? 'No climate readings yet' : 'Your farms start here'}>{plots.length ? 'Telemetry readings will appear here as your field sensors report.' : 'Once your farm is linked, its field conditions will appear here.'}{canManageFarmData && !plots.length && <div className="empty-actions">{farmers.length === 0 ? <button className="button primary compact" onClick={() => setModal('farmer')}><Plus size={15} />Add farmer</button> : <button className="button primary compact" onClick={() => setModal('plot')}><Plus size={15} />Register plot</button>}</div>}</EmptyPanel>}
               </article>
             )}
 
             {showCredit && (
-              <article className="card panel score-panel"><div className="panel-heading"><div><span className="section-kicker">FINANCIAL HEALTH</span><h2>Eco-credit health</h2></div><button className="icon-button more-button" aria-label="More options"><Ellipsis size={19} /></button></div>
-                {activeScore ? <><div className="score-content"><div className="score-ring" style={{ '--score-progress': `${Math.max(0, Math.min(100, ((activeScore.score - 300) / 550) * 100))}%` }}><div><strong>{activeScore.score}</strong><span>of 850</span></div></div><div className="score-details"><span className="score-risk">{activeScore.risk_grade || 'Score ready'}</span><b>Credit assessment</b><p>Farm plot #{activePlot?.id} · {activePlot?.crop_type || '—'}</p><span className="credit-limit"><CreditCard size={14} />{activeScore.recommended_credit_limit_kes ? `KES ${Number(activeScore.recommended_credit_limit_kes).toLocaleString()}` : 'Credit limit unavailable'}</span></div></div><div className="score-footer"><span>Updated {activeScore.assessed_at ? new Date(activeScore.assessed_at).toLocaleDateString() : 'recently'}</span><ArrowUpRight size={15} /></div></> : <EmptyPanel icon={CreditCard} title="No score to show yet">Add a farm plot and submit climate data to start an eco-credit assessment.</EmptyPanel>}
+              <article className="card panel score-panel">
+                <div className="panel-heading">
+                  <div><span className="section-kicker">{role === 'farmer' ? 'YOUR FARM FINANCE' : 'LENDING DECISION SUPPORT'}</span><h2>Eco-credit health</h2></div>
+                  {canManageFarmData && activePlot && <button className="button secondary compact" onClick={handleEvaluateScore} disabled={runningAction === 'score'}>{runningAction === 'score' ? 'Assessing…' : activeScore ? 'Reassess plot' : 'Run assessment'}</button>}
+                </div>
+                {activeScore ? <><div className="score-content"><div className="score-ring" style={{ '--score-progress': `${Math.max(0, Math.min(100, ((activeScore.score - 300) / 550) * 100))}%` }}><div><strong>{activeScore.score}</strong><span>of 850</span></div></div><div className="score-details"><span className="score-risk">{activeScore.risk_grade || 'Score ready'}</span><b>{activePlot?.plot_name || 'Farm plot'} assessment</b><p>{activePlot?.crop_type || 'Crop'} · {formatNumber(activePlot?.acreage, 1)} acres</p><span className="credit-limit"><CreditCard size={14} />{activeScore.recommended_credit_limit_kes ? `KES ${Number(activeScore.recommended_credit_limit_kes).toLocaleString()}` : 'Credit limit unavailable'}</span></div></div><div className="score-footer"><span>Updated {activeScore.assessed_at ? new Date(activeScore.assessed_at).toLocaleDateString() : 'recently'}</span><span>Score range 300–850</span></div></> : <EmptyPanel icon={CreditCard} title={activePlot ? 'No assessment yet' : 'No linked farm plot'}>{activePlot ? role === 'farmer' ? 'Your credit assessment will appear here when it is ready.' : 'Run an assessment after reviewing the plot’s climate data.' : 'A linked plot is needed before a credit score can be shown.'}{canManageFarmData && activePlot && <div className="empty-actions"><button className="button primary compact" onClick={handleEvaluateScore} disabled={runningAction === 'score'}>{runningAction === 'score' ? 'Assessing…' : 'Run first assessment'}</button></div>}</EmptyPanel>}
               </article>
             )}
           </section>
@@ -404,10 +455,16 @@ function App() {
         {(showPlots || showAdvisories) && (
           <section className={`lower-grid ${!showOverview ? 'single-col' : ''}`}>
             {showPlots && (
-              <article className="card panel plots-panel"><div className="panel-heading"><div><span className="section-kicker">YOUR LAND</span><h2>Farm plots <span className="count-tag">{plots.length}</span></h2></div>{farmers.length > 0 && <button className="text-action" onClick={() => setModal('plot')}>Register plot <ArrowRight size={15} /></button>}</div>{plots.length ? <div className="plot-list">{(showOverview ? plots.slice(0, 4) : plots).map((plot) => <div className={`plot-row ${plot.id === activePlot?.id ? 'selected-row' : ''}`} key={plot.id} onClick={() => handlePlotChange(plot.id)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter') handlePlotChange(plot.id); }}><div className="crop-icon"><Leaf size={18} /></div><div className="plot-main"><b>{plot.plot_name}</b><span>{plot.crop_type} · {formatNumber(plot.acreage, 1)} acres</span></div><div className="plot-location"><MapPin size={14} />Farmer #{plot.farmer_id}</div><span className="plot-status"><i />Active</span><ArrowRight size={16} className="row-arrow" /></div>)}</div> : <EmptyPanel icon={MapPin} title="No farm plots registered">Once a farmer is in your workspace, you can map a plot and track its growing conditions.</EmptyPanel>}</article>
+              <article className="card panel plots-panel"><div className="panel-heading"><div><span className="section-kicker">YOUR LAND</span><h2>Farm plots <span className="count-tag">{plots.length}</span></h2></div>{farmers.length > 0 && canManageFarmData && <button className="text-action" onClick={() => setModal('plot')}>Register plot <ArrowRight size={15} /></button>}</div>{plots.length ? <div className="plot-list">{(showOverview ? plots.slice(0, 4) : plots).map((plot) => <div className={`plot-row ${plot.id === activePlot?.id ? 'selected-row' : ''}`} key={plot.id} onClick={() => handlePlotChange(plot.id)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter') handlePlotChange(plot.id); }}><div className="crop-icon"><Leaf size={18} /></div><div className="plot-main"><b>{plot.plot_name}</b><span>{plot.crop_type} · {formatNumber(plot.acreage, 1)} acres</span></div><div className="plot-location"><MapPin size={14} />Farmer #{plot.farmer_id}</div><span className="plot-status"><i />Active</span><ArrowRight size={16} className="row-arrow" /></div>)}</div> : <EmptyPanel icon={MapPin} title="No farm plots registered">Once a farmer is in your workspace, you can map a plot and track its growing conditions.</EmptyPanel>}</article>
             )}
             {showAdvisories && (
-              <article className="card panel advisory-panel"><div className="panel-heading"><div><span className="section-kicker">AI FIELD SUPPORT</span><h2>Latest advisories</h2></div><div className="ai-mark"><FlaskConical size={17} /></div></div>{advisories.length ? <div className="advisory-list">{(showOverview ? advisories.slice(0, 3) : advisories).map((item, index) => <div className="advisory-item" key={item.id || index}><span className="advisory-bullet"><Sprout size={15} /></span><div><b>{item.stress_type || 'Crop mitigation advisory'} · {item.severity}</b><p>{item.ai_mitigation_plan || item.recommended_actions?.join(' ') || 'Open advisory details for recommendations.'}</p></div></div>)}</div> : <EmptyPanel icon={ShieldCheck} title="All clear for now">When a crop needs attention, its guidance and recommended next steps will appear here.</EmptyPanel>}</article>
+              <article className="card panel advisory-panel">
+                <div className="panel-heading">
+                  <div><span className="section-kicker">{role === 'farmer' ? 'FIELD GUIDANCE' : 'CROP RISK RESPONSE'}</span><h2>{role === 'farmer' ? 'Crop advice' : 'Latest advisories'}</h2></div>
+                  {canManageFarmData && activePlot ? <button className="button secondary compact" onClick={handleEvaluateAdvisory} disabled={runningAction === 'advisory'}>{runningAction === 'advisory' ? 'Reviewing…' : 'Review conditions'}</button> : <div className="ai-mark"><FlaskConical size={17} /></div>}
+                </div>
+                {advisories.length ? <div className="advisory-list">{(showOverview ? advisories.slice(0, 3) : advisories).map((item, index) => <div className="advisory-item" key={item.id || index}><span className="advisory-bullet"><Sprout size={15} /></span><div><b>{item.stress_type || 'Crop mitigation advisory'} · {item.severity}</b><p>{item.ai_mitigation_plan || item.recommended_actions?.join(' ') || 'Follow the recommended field actions.'}</p></div></div>)}</div> : <EmptyPanel icon={ShieldCheck} title={activePlot ? 'No active crop advice' : 'No linked farm plot'}>{activePlot ? role === 'farmer' ? 'There is no saved guidance for this plot yet.' : 'Review this plot’s conditions to check whether new guidance is needed.' : 'Crop guidance appears after your account is linked to a farm plot.'}</EmptyPanel>}
+              </article>
             )}
           </section>
         )}

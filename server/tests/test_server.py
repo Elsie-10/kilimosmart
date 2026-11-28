@@ -133,7 +133,8 @@ def test_telemetry_ingestion_and_metrics(auth_client):
     assert metrics["drought_risk_level"] in ["CRITICAL", "HIGH"]
 
 # 6. Test Dynamic Eco-Credit Scoring & AI RAG Advisory
-def test_eco_credit_scoring_and_rag(auth_client):
+def test_eco_credit_scoring_and_rag(admin_client):
+    auth_client = admin_client
     f_res = auth_client.post("/api/v1/farmers/", json={
         "national_id": "99887766",
         "first_name": "Njeri",

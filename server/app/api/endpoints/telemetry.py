@@ -3,7 +3,8 @@ from sqlalchemy.orm import Session
 from typing import Dict, Any, List
 
 from app.core.database import get_db
-from app.api.deps import get_current_active_user
+from app.api.deps import get_current_active_user, ensure_plot_access, require_roles
+from app.models.user import User
 from app.models.plot import FarmPlot
 from app.models.telemetry import MicroClimateTelemetry
 from app.schemas.telemetry import TelemetryPayload, TelemetryOut, RollingMetricsOut
@@ -16,7 +17,7 @@ router = APIRouter(
     dependencies=[Depends(get_current_active_user)],
 )
 
-@router.post("/ingest", response_model=TelemetryOut, status_code=status.HTTP_201_CREATED)
+@router.post("/ingest", response_model=TelemetryOut, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_roles("loan_officer", "admin"))])
 def ingest_telemetry_event(payload: TelemetryPayload, db: Session = Depends(get_db)):
     """
     Ingest a real-time micro-climate telemetry payload (soil moisture, temperature, precipitation).
@@ -28,7 +29,7 @@ def ingest_telemetry_event(payload: TelemetryPayload, db: Session = Depends(get_
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
 
-@router.post("/batch", response_model=List[TelemetryOut], status_code=status.HTTP_201_CREATED)
+@router.post("/batch", response_model=List[TelemetryOut], status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_roles("loan_officer", "admin"))])
 def ingest_telemetry_batch(batch: List[TelemetryPayload], db: Session = Depends(get_db)):
     """
     High-throughput bulk ingestion endpoint for IoT sensor payloads and weather streams.
@@ -46,14 +47,13 @@ def ingest_telemetry_batch(batch: List[TelemetryPayload], db: Session = Depends(
 def get_plot_telemetry(
     plot_id: int,
     limit: int = Query(50, ge=1, le=500),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
 ):
     """
     Retrieve recent chronological micro-climate telemetry records for a plot.
     """
-    plot = db.query(FarmPlot).filter(FarmPlot.id == plot_id).first()
-    if not plot:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Farm plot not found.")
+    ensure_plot_access(db, plot_id, current_user)
 
     return (
         db.query(MicroClimateTelemetry)
@@ -67,18 +67,17 @@ def get_plot_telemetry(
 def get_rolling_metrics(
     plot_id: int,
     limit: int = Query(30, ge=5, le=200),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
 ):
     """
     Computes real-time rolling metrics (precipitation deficits, thermal indices, drought risk level).
     """
-    plot = db.query(FarmPlot).filter(FarmPlot.id == plot_id).first()
-    if not plot:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Farm plot not found.")
+    ensure_plot_access(db, plot_id, current_user)
 
     return StreamProcessorService.calculate_rolling_metrics(db, plot_id=plot_id, limit=limit)
 
-@router.get("/stream-status", response_model=Dict[str, Any])
+@router.get("/stream-status", response_model=Dict[str, Any], dependencies=[Depends(require_roles("loan_officer", "admin"))])
 def get_stream_broker_status():
     """
     Returns event-broker configuration, active regional/crop topic counters,

@@ -59,6 +59,7 @@ services:
       - "8000:8000"
     environment:
       DATABASE_URL: postgresql+psycopg2://kilimo_user:kilimo_secure_password@postgis:5432/kilimo_stream
+      SECRET_KEY: ${SECRET_KEY:?Set a strong SECRET_KEY in your .env file}
       PROJECT_NAME: "Kilimo-Stream Agri-FinTech Platform"
       KAFKA_ENABLED: "true"
       KAFKA_BOOTSTRAP_SERVERS: "redpanda:9092"
@@ -84,6 +85,7 @@ services:
     command: ["python", "-m", "app.workers.telemetry_consumer"]
     environment:
       DATABASE_URL: postgresql+psycopg2://kilimo_user:kilimo_secure_password@postgis:5432/kilimo_stream
+      SECRET_KEY: ${SECRET_KEY:?Set a strong SECRET_KEY in your .env file}
       KAFKA_ENABLED: "true"
       KAFKA_BOOTSTRAP_SERVERS: "redpanda:9092"
       KAFKA_CONSUMER_GROUP: "kilimo-risk-aggregator"

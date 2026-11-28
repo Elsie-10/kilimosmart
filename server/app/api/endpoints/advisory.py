@@ -4,7 +4,8 @@ from sqlalchemy.orm import Session
 from typing import List, Dict, Any
 
 from app.core.database import get_db
-from app.api.deps import get_current_active_user
+from app.api.deps import get_current_active_user, ensure_plot_access, require_roles
+from app.models.user import User
 from app.models.plot import FarmPlot
 from app.models.advisory import CropMitigationPlan
 from app.schemas.advisory import (
@@ -36,10 +37,11 @@ def _format_plan(plan: CropMitigationPlan) -> MitigationPlanOut:
     )
 
 @router.get("/plot/{plot_id}", response_model=List[MitigationPlanOut])
-def get_plot_advisory_history(plot_id: int, db: Session = Depends(get_db)):
+def get_plot_advisory_history(plot_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_active_user)):
     """
     Retrieve all mitigation advisories generated for a farm plot.
     """
+    ensure_plot_access(db, plot_id, current_user)
     plans = (
         db.query(CropMitigationPlan)
         .filter(CropMitigationPlan.plot_id == plot_id)
@@ -48,7 +50,7 @@ def get_plot_advisory_history(plot_id: int, db: Session = Depends(get_db)):
     )
     return [_format_plan(p) for p in plans]
 
-@router.post("/evaluate/{plot_id}", response_model=Dict[str, Any])
+@router.post("/evaluate/{plot_id}", response_model=Dict[str, Any], dependencies=[Depends(require_roles("loan_officer", "admin"))])
 def trigger_advisory_evaluation(plot_id: int, db: Session = Depends(get_db)):
     """
     Examines current rolling telemetry for a farm plot and triggers RAG semantic retrieval
@@ -80,13 +82,11 @@ def trigger_advisory_evaluation(plot_id: int, db: Session = Depends(get_db)):
     }
 
 @router.post("/query")
-def query_knowledge_base(query_in: AdvisoryQueryRequest, db: Session = Depends(get_db)):
+def query_knowledge_base(query_in: AdvisoryQueryRequest, db: Session = Depends(get_db), current_user: User = Depends(get_current_active_user)):
     """
     Interactive semantic query to the agronomic knowledge base.
     """
-    plot = db.query(FarmPlot).filter(FarmPlot.id == query_in.plot_id).first()
-    if not plot:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Farm plot not found.")
+    plot = ensure_plot_access(db, query_in.plot_id, current_user)
 
     prompt = query_in.custom_query or f"Drought and heat mitigation protocols for {plot.crop_type} in Kenya"
     matched = rag_service.search_literature(prompt, crop=plot.crop_type, top_k=3, db=db)
@@ -98,7 +98,7 @@ def query_knowledge_base(query_in: AdvisoryQueryRequest, db: Session = Depends(g
         "retrieved_evidence": matched
     }
 
-@router.post("/knowledge/ingest", response_model=Dict[str, Any], status_code=status.HTTP_201_CREATED)
+@router.post("/knowledge/ingest", response_model=Dict[str, Any], status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_roles("admin"))])
 def ingest_knowledge_document(doc: KnowledgeDocumentIn, db: Session = Depends(get_db)):
     """
     Chunks, embeds, and indexes a localized agricultural extension document
@@ -113,7 +113,7 @@ def ingest_knowledge_document(doc: KnowledgeDocumentIn, db: Session = Depends(ge
         "status": "INDEXED"
     }
 
-@router.get("/knowledge/stats", response_model=KnowledgeStatsOut)
+@router.get("/knowledge/stats", response_model=KnowledgeStatsOut, dependencies=[Depends(require_roles("loan_officer", "admin"))])
 def get_knowledge_stats(db: Session = Depends(get_db)):
     """
     Returns vector store backend details, indexed document count, and chunk statistics.

@@ -123,6 +123,7 @@ def run_evaluation(
     owns_client = False
     prev_get_db_override = None
     had_get_db_override = False
+    fastapi_app = None
     if client is None:
         os.environ["DATABASE_URL"] = "sqlite:///:memory:"
         from fastapi.testclient import TestClient
@@ -156,17 +157,31 @@ def run_evaluation(
 
     try:
         if headers is None:
-            signup_res = client.post(
-                "/api/v1/auth/signup",
-                json={
-                    "email": f"bench_{int(time.time() * 1000)}@kilimo.ke",
-                    "username": f"bench_{int(time.time() * 1000)}",
-                    "password": "BenchmarkPassword123!",
-                    "role": "admin",
-                },
+            if fastapi_app is None:
+                from app.main import app as fastapi_app
+            from app.core.database import get_db
+            from app.services.account_service import create_admin_account
+
+            identity = int(time.time() * 1000)
+            email = f"bench_{identity}@kilimo.ke"
+            username = f"bench_{identity}"
+            password = "BenchmarkPassword123!"
+            db_override = fastapi_app.dependency_overrides.get(get_db)
+            if db_override is None:
+                raise RuntimeError("An overridden test database is required to provision the benchmark admin.")
+            db_generator = db_override()
+            db = next(db_generator)
+            try:
+                create_admin_account(db, email, username, password, "RQ Benchmark")
+            finally:
+                db_generator.close()
+
+            login_res = client.post(
+                "/api/v1/auth/login",
+                json={"username_or_email": email, "password": password},
             )
-            signup_res.raise_for_status()
-            headers = {"Authorization": f"Bearer {signup_res.json()['access_token']}"}
+            login_res.raise_for_status()
+            headers = {"Authorization": f"Bearer {login_res.json()['access_token']}"}
 
         # --- RQ1: Real-time single-event streaming vs. batch ingestion ---
         rq1_plot_id = _setup_entity(client, headers, "1001", "Kiambu", "Maize")
