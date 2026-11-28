@@ -7,9 +7,11 @@ on:
     branches: [ "main" ]
 
 jobs:
-  test:
-    name: Run Unit & Integration Tests
-    runs-on: ubuntu-latest
+    test:
+      name: Run Unit & Integration Tests
+      runs-on: ubuntu-latest
+      env:
+        SECRET_KEY: "kilimosmart-ci-test-secret-key-32-bytes-minimum"
 
     steps:
       - name: Check out repository
