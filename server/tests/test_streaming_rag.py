@@ -95,7 +95,8 @@ def test_chunking_and_deterministic_embeddings():
     assert float(np.dot(v1, v2)) > float(np.dot(v1, v3))
 
 
-def test_persistent_vector_store_ingest_stats_and_query(auth_client):
+def test_persistent_vector_store_ingest_stats_and_query(admin_client):
+    auth_client = admin_client
     plot_id = _create_farmer_and_plot(auth_client, national_id="33221100", county="Meru", crop_type="Sorghum")
 
     stats_before = auth_client.get("/api/v1/advisory/knowledge/stats")

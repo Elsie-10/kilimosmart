@@ -10,6 +10,7 @@ from sqlalchemy.pool import StaticPool
 import app.models
 from app.main import app as fastapi_app
 from app.core.database import Base, get_db
+from app.services.account_service import create_trusted_account
 
 SQLALCHEMY_DATABASE_URL = "sqlite:///:memory:"
 
@@ -47,12 +48,45 @@ def client():
 @pytest.fixture
 def auth_client():
     c = TestClient(fastapi_app)
-    res = c.post("/api/v1/auth/signup", json={
-        "email": "test.operator@kilimo.ke",
-        "username": "test_operator",
+    db = TestingSessionLocal()
+    try:
+        create_trusted_account(
+            db,
+            email="test.operator@kilimo.ke",
+            username="test_operator",
+            password="TestPassword123!",
+            role="loan_officer",
+            full_name="Test Operator",
+        )
+    finally:
+        db.close()
+    res = c.post("/api/v1/auth/login", json={
+        "username_or_email": "test.operator@kilimo.ke",
         "password": "TestPassword123!",
-        "full_name": "Test Operator",
-        "role": "loan_officer"
+    })
+    token = res.json()["access_token"]
+    c.headers.update({"Authorization": f"Bearer {token}"})
+    return c
+
+
+@pytest.fixture
+def admin_client():
+    c = TestClient(fastapi_app)
+    db = TestingSessionLocal()
+    try:
+        create_trusted_account(
+            db,
+            email="test.admin@kilimo.ke",
+            username="test_admin",
+            password="TestPassword123!",
+            role="admin",
+            full_name="Test Admin",
+        )
+    finally:
+        db.close()
+    res = c.post("/api/v1/auth/login", json={
+        "username_or_email": "test.admin@kilimo.ke",
+        "password": "TestPassword123!",
     })
     token = res.json()["access_token"]
     c.headers.update({"Authorization": f"Bearer {token}"})

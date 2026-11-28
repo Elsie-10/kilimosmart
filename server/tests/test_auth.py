@@ -58,7 +58,7 @@ def test_user_signup_duplicate_username(client):
     assert res2.status_code == 400
     assert "Username is already taken" in res2.json()["detail"]
 
-def test_user_signup_with_farmer_link(client, auth_client):
+def test_user_signup_cannot_link_farmer_record(client, auth_client):
     farmer_res = auth_client.post("/api/v1/farmers/", json={
         "national_id": "11223344",
         "first_name": "Mary",
@@ -77,18 +77,29 @@ def test_user_signup_with_farmer_link(client, auth_client):
         "full_name": "Mary Wambui",
         "farmer_id": farmer_id
     })
-    assert signup_res.status_code == 201
-    assert signup_res.json()["user"]["farmer_id"] == farmer_id
+    assert signup_res.status_code == 400
+    assert "assigned by an administrator" in signup_res.json()["detail"]
 
-def test_user_signup_with_invalid_farmer_id(client):
+def test_user_signup_cannot_attach_farmer_id(client):
     signup_res = client.post("/api/v1/auth/signup", json={
         "email": "ghost@example.com",
         "username": "ghostuser",
         "password": "Password123!",
         "farmer_id": 99999
     })
-    assert signup_res.status_code == 404
-    assert "does not exist" in signup_res.json()["detail"]
+    assert signup_res.status_code == 400
+    assert "assigned by an administrator" in signup_res.json()["detail"]
+
+@pytest.mark.parametrize("role", ["loan_officer", "admin"])
+def test_public_signup_cannot_assign_privileged_role(client, role):
+    response = client.post("/api/v1/auth/signup", json={
+        "email": f"{role}@example.com",
+        "username": f"{role}_signup",
+        "password": "Password123!",
+        "role": role,
+    })
+    assert response.status_code == 400
+    assert "limited to the farmer role" in response.json()["detail"]
 
 def test_user_login_with_email_and_username(client):
     signup_res = client.post("/api/v1/auth/signup", json={
