@@ -25,7 +25,8 @@ def run_consumer() -> None:
 
     from kafka import KafkaConsumer
 
-    topic_pattern = rf"^{settings.KAFKA_TOPIC_PREFIX.replace('.', r'\.')}\..*"
+    escaped_topic_prefix = settings.KAFKA_TOPIC_PREFIX.replace(".", r"\.")
+    topic_pattern = "^" + escaped_topic_prefix + r"\..*"
     servers = settings.KAFKA_BOOTSTRAP_SERVERS.split(",")
 
     while _running:

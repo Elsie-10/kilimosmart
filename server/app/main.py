@@ -19,6 +19,19 @@ async def lifespan(app: FastAPI):
             conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
     # Initialize database tables
     Base.metadata.create_all(bind=engine)
+    # create_all does not add columns to tables created by an earlier app version.
+    # Keep the PostGIS column nullable so existing plots remain valid and use the
+    # GeoJSON fallback until new records are written with native geometry.
+    if settings.DATABASE_URL.startswith("postgresql"):
+        with engine.begin() as conn:
+            conn.execute(text(
+                "ALTER TABLE farm_plots "
+                "ADD COLUMN IF NOT EXISTS geom geometry(POLYGON, 4326)"
+            ))
+            conn.execute(text(
+                "CREATE INDEX IF NOT EXISTS idx_farm_plots_geom "
+                "ON farm_plots USING GIST (geom)"
+            ))
     # Seed baseline agronomic knowledge chunks into vector store if empty
     db = SessionLocal()
     try:

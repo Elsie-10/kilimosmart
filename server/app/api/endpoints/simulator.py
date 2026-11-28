@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from typing import Dict, Any
 
 from app.core.database import get_db
-from app.api.deps import get_current_active_user
+from app.api.deps import get_current_active_user, require_roles
 from app.services.simulator_service import SimulatorService
 
 router = APIRouter(
@@ -12,7 +12,7 @@ router = APIRouter(
     dependencies=[Depends(get_current_active_user)],
 )
 
-@router.post("/run", response_model=Dict[str, Any])
+@router.post("/run", response_model=Dict[str, Any], dependencies=[Depends(require_roles("admin"))])
 def run_telemetry_simulation(
     plot_id: int = Query(..., description="Target farm plot ID"),
     scenario: str = Query("DROUGHT", description="Scenario type: NORMAL, DROUGHT, HEATWAVE, or FLOOD"),

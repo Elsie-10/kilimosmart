@@ -10,7 +10,6 @@ from app.core.security import (
     create_access_token
 )
 from app.models.user import User
-from app.models.farmer import Farmer
 from app.schemas.user import (
     UserCreate,
     UserLogin,
@@ -42,22 +41,26 @@ def signup(user_in: UserCreate, db: Session = Depends(get_db)):
             detail="Username is already taken. Please choose another."
         )
 
-    # 3. Check if linked farmer_id exists if provided
     if user_in.farmer_id is not None:
-        farmer = db.query(Farmer).filter(Farmer.id == user_in.farmer_id).first()
-        if not farmer:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Farmer profile with id {user_in.farmer_id} does not exist."
-            )
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Farmer profile links must be assigned by an administrator.",
+        )
+    if user_in.role not in (None, "farmer"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Public registration is limited to the farmer role.",
+        )
 
     # 4. Hash password securely
     hashed_password = get_password_hash(user_in.password)
 
     # 5. Create user record
-    user_data = user_in.model_dump(exclude={"password"})
+    user_data = user_in.model_dump(exclude={"password", "role", "farmer_id"})
     user = User(
         **user_data,
+        role="farmer",
+        farmer_id=None,
         hashed_password=hashed_password,
         is_active=True
     )
@@ -189,15 +192,6 @@ def update_current_user(
 
     if update_in.full_name is not None:
         current_user.full_name = update_in.full_name
-
-    if update_in.farmer_id is not None:
-        farmer = db.query(Farmer).filter(Farmer.id == update_in.farmer_id).first()
-        if not farmer:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Farmer profile with id {update_in.farmer_id} does not exist."
-            )
-        current_user.farmer_id = update_in.farmer_id
 
     if update_in.password is not None:
         current_user.hashed_password = get_password_hash(update_in.password)

@@ -59,9 +59,11 @@ export const api = {
   createFarmer: (farmer) => request('/api/v1/farmers/', { method: 'POST', body: JSON.stringify(farmer) }),
   createPlot: (plot) => request('/api/v1/plots/', { method: 'POST', body: JSON.stringify(plot) }),
   latestScore: (plotId) => request(`/api/v1/credit-scores/plot/${plotId}/latest`),
+  evaluateScore: (plotId) => request(`/api/v1/credit-scores/evaluate/${plotId}`, { method: 'POST' }),
   rollingMetrics: (plotId) => request(`/api/v1/telemetry/plot/${plotId}/rolling-metrics`),
   telemetryHistory: (plotId, limit = 20) => request(`/api/v1/telemetry/plot/${plotId}?limit=${limit}`),
   advisories: (plotId) => request(`/api/v1/advisory/plot/${plotId}`),
+  evaluateAdvisory: (plotId) => request(`/api/v1/advisory/evaluate/${plotId}`, { method: 'POST' }),
   runSimulation: (plotId, scenario = 'DROUGHT', eventCount = 15) =>
     request(`/api/v1/simulation/run?plot_id=${plotId}&scenario=${encodeURIComponent(scenario)}&event_count=${eventCount}`, { method: 'POST' }),
   signup: (userData) => request('/api/v1/auth/signup', { method: 'POST', body: JSON.stringify(userData) }),

@@ -16,7 +16,6 @@ class UserUpdate(BaseModel):
     email: Optional[EmailStr] = None
     full_name: Optional[str] = None
     password: Optional[str] = Field(None, min_length=6)
-    farmer_id: Optional[int] = None
 
 class UserOut(UserBase):
     id: int

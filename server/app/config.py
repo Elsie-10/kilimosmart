@@ -1,4 +1,5 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import field_validator
 from typing import List
 import os
 
@@ -15,7 +16,7 @@ class Settings(BaseSettings):
     BACKEND_CORS_ORIGINS: List[str] = ["*"]
 
     # Authentication & Security
-    SECRET_KEY: str = os.getenv("SECRET_KEY", "kilimo-stream-production-secure-jwt-secret-key-32chars")
+    SECRET_KEY: str = os.getenv("SECRET_KEY", "")
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 24 hours
 
@@ -45,6 +46,13 @@ class Settings(BaseSettings):
     CREDIT_SCORE_MIN: int = 300
     CREDIT_SCORE_MAX: int = 850
     CREDIT_SCORE_BASELINE: int = 650
+
+    @field_validator("SECRET_KEY")
+    @classmethod
+    def require_strong_secret_key(cls, value: str) -> str:
+        if len(value.encode("utf-8")) < 32:
+            raise ValueError("SECRET_KEY must be configured with at least 32 bytes.")
+        return value
 
     model_config = SettingsConfigDict(env_file=".env", case_sensitive=True, extra="ignore")
 

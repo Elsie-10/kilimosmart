@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
@@ -62,6 +64,47 @@ def get_current_active_user(
             detail="User account is deactivated."
         )
     return current_user
+
+
+def require_roles(*allowed_roles: str):
+    """Build a dependency that authorizes only the listed database roles."""
+    normalized_roles = {role.lower() for role in allowed_roles}
+
+    def role_dependency(current_user: User = Depends(get_current_active_user)) -> User:
+        if current_user.role.lower() not in normalized_roles:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Your account role does not allow this action.",
+            )
+        return current_user
+
+    return role_dependency
+
+
+def ensure_farmer_access(db: Session, farmer_id: int, user: User) -> Farmer:
+    """Load a farmer only when the caller may access that farmer's records."""
+    from app.models.farmer import Farmer
+
+    query = db.query(Farmer).filter(Farmer.id == farmer_id)
+    if user.role.lower() == "farmer":
+        query = query.filter(Farmer.id == user.farmer_id)
+    farmer = query.first()
+    if farmer is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Farmer not found.")
+    return farmer
+
+
+def ensure_plot_access(db: Session, plot_id: int, user: User) -> FarmPlot:
+    """Load a plot only when the caller may access its farmer's records."""
+    from app.models.plot import FarmPlot
+
+    query = db.query(FarmPlot).filter(FarmPlot.id == plot_id)
+    if user.role.lower() == "farmer":
+        query = query.filter(FarmPlot.farmer_id == user.farmer_id)
+    plot = query.first()
+    if plot is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Farm plot not found.")
+    return plot
 
 def get_optional_current_user(
     token: Optional[str] = Depends(oauth2_scheme),

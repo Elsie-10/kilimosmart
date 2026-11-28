@@ -3,7 +3,8 @@ from sqlalchemy.orm import Session
 from typing import List, Optional
 
 from app.core.database import get_db
-from app.api.deps import get_current_active_user
+from app.api.deps import get_current_active_user, ensure_plot_access, require_roles
+from app.models.user import User
 from app.config import settings
 from app.models.farmer import Farmer
 from app.models.plot import FarmPlot
@@ -20,7 +21,7 @@ router = APIRouter(
     dependencies=[Depends(get_current_active_user)],
 )
 
-@router.post("/", response_model=FarmPlotOut, status_code=status.HTTP_201_CREATED)
+@router.post("/", response_model=FarmPlotOut, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_roles("loan_officer", "admin"))])
 def create_farm_plot(plot_in: FarmPlotCreate, db: Session = Depends(get_db)):
     """
     Register a farm plot with coordinate polygon boundary indexing.
@@ -68,12 +69,15 @@ def list_farm_plots(
     crop_type: Optional[str] = None,
     skip: int = 0,
     limit: int = 100,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
 ):
     """
     List registered farm plots filtered by farmer ID or crop type.
     """
     query = db.query(FarmPlot)
+    if current_user.role.lower() == "farmer":
+        query = query.filter(FarmPlot.farmer_id == current_user.farmer_id)
     if farmer_id:
         query = query.filter(FarmPlot.farmer_id == farmer_id)
     if crop_type:
@@ -81,28 +85,24 @@ def list_farm_plots(
     return query.offset(skip).limit(limit).all()
 
 @router.get("/{plot_id}", response_model=FarmPlotOut)
-def get_farm_plot(plot_id: int, db: Session = Depends(get_db)):
+def get_farm_plot(plot_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_active_user)):
     """
     Retrieve specific farm plot and boundary polygon.
     """
-    plot = db.query(FarmPlot).filter(FarmPlot.id == plot_id).first()
-    if not plot:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Farm plot not found.")
-    return plot
+    return ensure_plot_access(db, plot_id, current_user)
 
 @router.get("/{plot_id}/check-containment")
 def check_gps_containment(
     plot_id: int,
     lat: float = Query(..., description="Latitude of telemetry probe/device"),
     lon: float = Query(..., description="Longitude of telemetry probe/device"),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
 ):
     """
     Checks if a given GPS coordinate point falls strictly inside the farm plot polygon boundary.
     """
-    plot = db.query(FarmPlot).filter(FarmPlot.id == plot_id).first()
-    if not plot:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Farm plot not found.")
+    plot = ensure_plot_access(db, plot_id, current_user)
 
     if IS_POSTGRES and plot.geom is not None:
         is_inside = bool(
@@ -124,7 +124,7 @@ def check_gps_containment(
         "is_inside_polygon": is_inside
     }
 
-@router.delete("/{plot_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{plot_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(require_roles("admin"))])
 def delete_farm_plot(plot_id: int, db: Session = Depends(get_db)):
     """
     Delete a farm plot and associated telemetry and scores.

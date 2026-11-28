@@ -95,8 +95,28 @@ flowchart TD
 Make sure Docker Desktop is running, then run:
 
 ```bash
+cp .env.example .env
+# Set SECRET_KEY in .env to a random value at least 32 bytes long.
 docker compose up --build
 ```
+
+### Authentication and administrator setup
+
+For the full role matrix, setup, and container commands, see [Authentication and Access Control](AUTHENTICATION_AND_ACCESS_CONTROL.md). For the end-to-end farm registration, telemetry, and credit recommendation flow, see [Farm-to-Credit Workflow](FARM_TO_CREDIT_WORKFLOW.md). Public signup creates farmer accounts only. A farmer account can see data only after an operator links it to its farmer record. Provision the first administrator from a terminal after the API container is running:
+
+```powershell
+docker compose exec server python -m app.cli create-admin
+```
+
+The command prompts for account details and reads the password without echoing it. To link a farmer account to an existing farmer record, use:
+
+```powershell
+docker compose exec server python -m app.cli link-farmer
+```
+
+Trusted operators can also be provisioned from the terminal with `docker compose exec server python -m app.cli create-loan-officer`.
+
+Current roles are `farmer` (read-only access to linked records), `loan_officer` (farm operations and assessment), and `admin` (full administration). Public signup cannot assign privileged roles. Admin email invitations are not enabled yet; the account provisioning helper is shared so a future invitation flow can use the same creation path.
 
 - **Interactive Swagger UI:** [http://localhost:8000/docs](http://localhost:8000/docs)
 - **ReDoc Documentation:** [http://localhost:8000/redoc](http://localhost:8000/redoc)
