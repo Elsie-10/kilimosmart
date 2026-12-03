@@ -7,7 +7,7 @@ services:
     environment:
       POSTGRES_DB: kilimo_stream
       POSTGRES_USER: kilimo_user
-      POSTGRES_PASSWORD: kilimo_secure_password
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kilimo_secure_password}
     ports:
       - "5432:5432"
     volumes:
@@ -58,9 +58,11 @@ services:
     ports:
       - "8000:8000"
     environment:
-      DATABASE_URL: postgresql+psycopg2://kilimo_user:kilimo_secure_password@postgis:5432/kilimo_stream
+      DATABASE_URL: postgresql+psycopg2://kilimo_user:${POSTGRES_PASSWORD:-kilimo_secure_password}@postgis:5432/kilimo_stream
       SECRET_KEY: ${SECRET_KEY:?Set a strong SECRET_KEY in your .env file}
       PROJECT_NAME: "Kilimo-Stream Agri-FinTech Platform"
+      SECRET_KEY: ${SECRET_KEY:-kilimo-stream-dev-change-in-production-32chars}
+      BACKEND_CORS_ORIGINS: ${BACKEND_CORS_ORIGINS:-http://localhost:3000,http://localhost:5173}
       KAFKA_ENABLED: "true"
       KAFKA_BOOTSTRAP_SERVERS: "redpanda:9092"
     depends_on:
@@ -84,7 +86,7 @@ services:
     container_name: kilimo-stream-consumer
     command: ["python", "-m", "app.workers.telemetry_consumer"]
     environment:
-      DATABASE_URL: postgresql+psycopg2://kilimo_user:kilimo_secure_password@postgis:5432/kilimo_stream
+      DATABASE_URL: postgresql+psycopg2://kilimo_user:${POSTGRES_PASSWORD:-kilimo_secure_password}@postgis:5432/kilimo_stream
       SECRET_KEY: ${SECRET_KEY:?Set a strong SECRET_KEY in your .env file}
       KAFKA_ENABLED: "true"
       KAFKA_BOOTSTRAP_SERVERS: "redpanda:9092"
@@ -105,7 +107,7 @@ services:
       context: ./client
       dockerfile: Dockerfile
       args:
-        VITE_API_BASE_URL: http://localhost:8000
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000}
     container_name: kilimo-web-client
     ports:
       - "3000:80"

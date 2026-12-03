@@ -76,7 +76,7 @@ Event broker topic architecture design split by location and crop type.
 
  Backend & Stream Implementation:
 
-Build backend microservices using Object-Oriented paradigms (Java-based core services).
+Build modular backend services using Object-Oriented paradigms (Python FastAPI core services and React dashboard client).
 
 Configure the AI pipeline to process, chunk, embed, and index localized agricultural research literature into a vector database for rapid semantic retrieval.
 
@@ -108,9 +108,9 @@ The identified system components will be translated into an object-oriented desi
 
  System Implementation
 
-The system will be implemented using Java and Spring Boot. Object-oriented programming principles such as encapsulation, abstraction, inheritance and polymorphism will guide the development of the system components.
+The system is implemented using Python and FastAPI for the backend API and stream services, paired with a React/Vite web dashboard. Object-oriented programming principles such as encapsulation, abstraction, and modularity guide the service layer (`GeospatialService`, `StreamProcessorService`, `EcoCreditEngineService`, `RAGAdvisoryService`, and `EventBrokerService`).
 
-Apache Kafka will facilitate environmental event streaming, while PostgreSQL and PostGIS will manage relational and geographical data. Spring AI will support the integration of AI-powered agricultural recommendations.
+Kafka-compatible event streaming (Redpanda) facilitates environmental event streaming across region- and crop-partitioned topics, while PostgreSQL with PostGIS and `pgvector` manages relational, geospatial, and vector embedding data for AI-powered agricultural recommendations.
 
 System Testing
 

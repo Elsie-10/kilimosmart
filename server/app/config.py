@@ -1,6 +1,6 @@
-from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import field_validator
-from typing import List
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from typing import Any, List
 import os
 
 
@@ -10,10 +10,21 @@ class Settings(BaseSettings):
     API_V1_STR: str = "/api/v1"
 
     # Database
-    DATABASE_URL: str = os.getenv("DATABASE_URL", "sqlite:///./kilimo_stream.db")
+    DATABASE_URL: str = "sqlite:///./kilimo_stream.db"
 
-    # CORS
+    # CORS (accepts comma-separated string or JSON list via env)
     BACKEND_CORS_ORIGINS: List[str] = ["*"]
+
+    @field_validator("BACKEND_CORS_ORIGINS", mode="before")
+    @classmethod
+    def _parse_cors_origins(cls, value: Any) -> List[str]:
+        if isinstance(value, str):
+            stripped = value.strip()
+            if stripped.startswith("["):
+                import json
+                return json.loads(stripped)
+            return [origin.strip() for origin in stripped.split(",") if origin.strip()]
+        return value
 
     # Authentication & Security
     SECRET_KEY: str = os.getenv("SECRET_KEY", "")

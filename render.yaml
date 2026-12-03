@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: kilimo-stream-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: ./server
+    healthCheckPath: /health
+    envVars:
+      - key: PROJECT_NAME
+        value: Kilimo-Stream Agri-FinTech Platform
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false # Set to your Neon or Supabase PostgreSQL URL (with PostGIS + pgvector)
+      - key: BACKEND_CORS_ORIGINS
+        sync: false # Set to your Vercel frontend URL, e.g. https://kilimo-stream.vercel.app
+      - key: KAFKA_ENABLED
+        value: "false"

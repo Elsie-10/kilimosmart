@@ -59,7 +59,7 @@ function EmptyPanel({ icon: Icon, title, children, action }) {
   return <div className="empty-panel"><div className="empty-icon"><Icon size={21} /></div><strong>{title}</strong><p>{children}</p>{action}</div>;
 }
 
-function AuthView({ onAuthenticated }) {
+function AuthView({ onAuthenticated, onBack }) {
   const [mode, setMode] = useState('login');
   const [submitting, setSubmitting] = useState(false);
   const [authError, setAuthError] = useState('');
@@ -97,6 +97,7 @@ function AuthView({ onAuthenticated }) {
           <div className="brand-mark"><Sprout size={22} /></div>
           <div><strong>Kilimo<span>Stream</span></strong><small>FARM INTELLIGENCE</small></div>
         </div>
+        <button type="button" className="auth-back" onClick={onBack}>Back to home</button>
         <span className="section-kicker">AGRI-FINTECH OPERATIONS</span>
         <h1>{mode === 'login' ? 'Sign in to workspace' : 'Create farmer account'}</h1>
         <p className="auth-subtitle">
@@ -137,8 +138,35 @@ function AuthView({ onAuthenticated }) {
   );
 }
 
+function LandingView({ onSignIn }) {
+  return <main className="landing-page">
+    <header className="landing-nav">
+      <div className="brand landing-brand"><div className="brand-mark"><Sprout size={22} /></div><div><strong>Kilimo<span>Stream</span></strong><small>FARM INTELLIGENCE</small></div></div>
+      <nav className="landing-links" aria-label="Main navigation"><a href="#platform">Platform</a><a href="#impact">Our approach</a></nav>
+      <button className="button secondary landing-login" onClick={onSignIn}>Sign in <ArrowRight size={15} /></button>
+    </header>
+    <section className="landing-hero" id="platform">
+      <div className="landing-copy">
+        <span className="landing-eyebrow"><Sprout size={15} /> FARMING FOR A STRONGER FUTURE</span>
+        <h1>Better insight.<br /><em>Stronger harvests.</em></h1>
+        <p>Practical climate intelligence for the people who grow our food. Track field conditions, support farmers, and turn resilient harvests into new opportunities.</p>
+        <div className="landing-actions"><button className="button primary landing-cta" onClick={onSignIn}>Get started <ArrowRight size={17} /></button><span>Built for smallholder farms in Kenya</span></div>
+        <div className="landing-proof"><div className="proof-icon"><Leaf size={18} /></div><div><b>Grounded in the field</b><span>Climate data and actionable crop guidance in one place.</span></div></div>
+      </div>
+      <div className="landing-art" role="img" aria-label="Illustration of cultivated fields beneath a warm sunrise">
+        <div className="sun-glow" /><div className="field-hill hill-back" /><div className="field-hill hill-mid" /><div className="field-hill hill-front" />
+        <div className="art-caption"><span className="art-caption-icon"><CloudSun size={19} /></span><div><b>Growing with the seasons</b><small>Local signals. Clear next steps.</small></div><span className="art-live"><i /> LIVE</span></div>
+        <div className="soil-note"><Droplets size={15} /><span>FIELD CONDITIONS</span><b>Resilience starts with insight</b></div>
+      </div>
+    </section>
+    <section className="landing-features" id="impact"><div><span className="feature-icon"><CloudSun size={19} /></span><b>Understand the climate</b><p>See the changing conditions across every registered plot.</p></div><div><span className="feature-icon"><Sprout size={19} /></span><b>Support healthy crops</b><p>Give farmers timely, practical guidance for their fields.</p></div><div><span className="feature-icon"><ShieldCheck size={19} /></span><b>Build resilient finance</b><p>Make informed credit decisions with an agronomic view.</p></div></section>
+    <footer className="landing-footer"><span><Sprout size={15} /> Kilimo-Stream</span><span>Rooted in better farming.</span></footer>
+  </main>;
+}
+
 function App() {
   const [user, setUser] = useState(null);
+  const [showAuth, setShowAuth] = useState(false);
   const [authChecking, setAuthChecking] = useState(true);
   const [active, setActive] = useState('overview');
   const [mobileNav, setMobileNav] = useState(false);
@@ -315,15 +343,12 @@ function App() {
   }
 
   if (!user) {
-    return (
-      <AuthView
-        onAuthenticated={(signedInUser) => {
-          setUser(signedInUser);
-          setActive('overview');
-          loadDashboard();
-        }}
-      />
-    );
+    if (!showAuth) return <LandingView onSignIn={() => setShowAuth(true)} />;
+    return <AuthView onBack={() => setShowAuth(false)} onAuthenticated={(signedInUser) => {
+      setUser(signedInUser);
+      setActive('overview');
+      loadDashboard();
+    }} />;
   }
 
   const role = roleNavigation[user.role] ? user.role : 'farmer';

@@ -50,3 +50,13 @@ python scripts/load_test.py --base-url http://localhost:8000 --concurrency 10 --
 ```bash
 locust -f scripts/locustfile.py --host http://localhost:8000
 ```
+
+---
+
+## 4. Free Cloud Hosting Blueprint (Vercel + Render + Neon/Supabase)
+
+The repository includes [render.yaml](../render.yaml) (for the FastAPI backend) and [client/vercel.json](../client/vercel.json) (for the React dashboard):
+
+1. **Database (Neon or Supabase Free Tier)** — Create a PostgreSQL database and enable `postgis` and `vector` extensions (`CREATE EXTENSION IF NOT EXISTS postgis; CREATE EXTENSION IF NOT EXISTS vector;`). Avoid Render's free Postgres for long-term hosting because it expires after 30 days.
+2. **Backend (Render Free Web Service)** — Connect your GitHub repo using [render.yaml](../render.yaml) (`./server/Dockerfile`), set `DATABASE_URL` to your Neon/Supabase connection string, set `BACKEND_CORS_ORIGINS` to your Vercel URL, and keep `KAFKA_ENABLED=false` (uses the built-in local fallback unless you add a managed Kafka broker such as Upstash Kafka).
+3. **Frontend (Vercel Free Tier)** — Import the repo with Root Directory set to `client`, Framework Preset `Vite`, and environment variable `VITE_API_BASE_URL` pointing to your Render backend URL.
